@@ -77,7 +77,7 @@ export default function ThisWeek({ onOpenOrders }) {
       const count = (type) => o.rows.filter(r => r.item_type === type).reduce((n, r) => n + Number(r.quantity || 0), 0)
       const addOnsCost = o.rows.filter(r => r.item_type === 'addon').reduce((n, r) => n + Number(r.total_order_price || 0) * Number(r.quantity || 0), 0)
       const { basePrice, complimentary } = pricingFor(profile)
-      const price = priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee: messengerFeeFor(profile), discount: discounts[o.order_id] || 0, basePrice, complimentary })
+      const price = priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee: messengerFeeFor(profile), discount: discounts[o.order_id] || 0, basePrice, complimentary, payBy: payments[o.order_id]?.method || null })
       const pay = complimentary ? 'free' : 'unpaid' // default; the saved row wins at render time
       return { ...o, name: profile ? displayName(profile) : (o.name && !o.name.includes('@') ? o.name : o.email), entrees: count('entree'), sides: count('salad'), addons: count('addon'), total: price.total, food: price.complimentary ? 0 : price.total - price.messengerFee, complimentary, pay, household: profile?.household === true,
         allergies: (profile?.allergies || '').trim(), health: (profile?.health_restrictions || '').trim(), preferences: (profile?.preference_restrictions || '').trim() }
@@ -116,6 +116,7 @@ export default function ThisWeek({ onOpenOrders }) {
   )
   // Paid / unpaid / free: the saved row, else free for a complimentary customer, else unpaid
   const payOf = (o) => payments[o.order_id]?.status || o.pay
+  const methodOf = (o) => ({ card: 'card', bank: 'bank', zelle: 'Zelle', cash: 'cash' }[payments[o.order_id]?.method] || '')
   const paidOn = (o) => payments[o.order_id]?.paid_at
   const setPayment = async (o, status) => {
     const row = { order_id: o.order_id, email: o.email, status, amount_cents: status === 'paid' ? Math.round(o.total * 100) : null, paid_at: status === 'paid' ? new Date().toISOString() : null, updated_at: new Date().toISOString() }
@@ -300,13 +301,15 @@ export default function ThisWeek({ onOpenOrders }) {
                   </p>
                   <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '7px', alignItems: 'center' }}>
                     {delivered ? pill('Delivered', 'done') : pill('Not delivered', 'soft')}
-                    {pay === 'paid' ? pill('Paid', 'done')
-                      : pay === 'free' ? pill('Free', 'done') : pill('Unpaid', 'warn')}
+                    {pay === 'paid' ? pill(`Paid${methodOf(o) ? ' · ' + methodOf(o) : ''}`, 'done')
+                      : pay === 'processing' ? pill('Bank transfer on its way', 'soft')
+                      : pay === 'free' ? pill('Free', 'done')
+                      : pill(methodOf(o) === 'card' || methodOf(o) === 'bank' ? `Payment not finished · ${methodOf(o)}` : 'Unpaid', 'warn')}
                   </div>
                   {/* Solid buttons only for what is still to do; everything else is a quiet link */}
                   <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: '7px', alignItems: 'center' }}>
                     {!delivered && <button onClick={() => markDelivered(o, true)} style={primary}>Mark delivered</button>}
-                    {pay === 'unpaid' && <button onClick={() => setPayment(o, 'paid')} style={primary}>Mark paid</button>}
+                    {(pay === 'unpaid' || pay === 'processing') && <button onClick={() => setPayment(o, 'paid')} style={primary}>Mark paid</button>}
                     {delivered && <button onClick={() => markDelivered(o, false)} style={quiet}>Mark undelivered</button>}
                     {pay !== 'unpaid' && <button onClick={() => setPayment(o, 'unpaid')} style={quiet}>Mark unpaid</button>}
                     {pay === 'free' && <button onClick={() => setPayment(o, 'paid')} style={quiet}>Mark paid</button>}

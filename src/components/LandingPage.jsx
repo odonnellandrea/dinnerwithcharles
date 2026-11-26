@@ -1,5 +1,5 @@
 import React from 'react'
-import { BASE_PRICE, BASE_ENTREES, BASE_SALADS, EXTRA_ENTREE_PRICE, EXTRA_SALAD_PRICE, MESSENGER_FEE_RANGE } from '../lib/pricing'
+import { CARD_PRICE, BASE_ENTREES, BASE_SALADS, EXTRA_ENTREE_PRICE, EXTRA_SALAD_PRICE, MESSENGER_FEE_RANGE } from '../lib/pricing'
 import '../styles/landing.css'
 
 const INSTAGRAM_URL = 'https://www.instagram.com/dinnerwithcharles/'
@@ -120,7 +120,7 @@ export default function LandingPage({ onSignIn, onJoin }) {
           <div>
             <p className="landing-eyebrow">Your week</p>
             <div className="landing-price-card">
-              <p className="landing-price">${BASE_PRICE}</p>
+              <p className="landing-price">${CARD_PRICE}</p>
               <p className="landing-price-sub">{BASE_ENTREES} entrées + {BASE_SALADS} sides, cooked and delivered</p>
               <p className="landing-price-serves">Each dish serves two to three, depending on the dish and the appetites at your table.</p>
               <ul className="landing-price-list">

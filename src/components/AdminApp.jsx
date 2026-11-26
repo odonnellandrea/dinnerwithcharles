@@ -315,7 +315,7 @@ export default function AdminApp({ onLogout, onOrder }) {
     const count = (type) => order.rows.filter(r => r.item_type === type).reduce((n, r) => n + Number(r.quantity || 0), 0)
     const addOnsCost = order.rows.filter(r => r.item_type === 'addon').reduce((n, r) => n + Number(r.total_order_price || 0) * Number(r.quantity || 0), 0)
     const { basePrice, complimentary } = pricingFor(profile)
-    return priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee: messengerFeeFor(profile), discount: discountsByOrder[order.order_id] || 0, basePrice, complimentary })
+    return priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee: messengerFeeFor(profile), discount: discountsByOrder[order.order_id] || 0, basePrice, complimentary, payBy: payments[order.order_id]?.method || null })
   }
 
   // Paid / unpaid / free for an order: the saved row, or free for a complimentary customer, else unpaid
@@ -327,7 +327,7 @@ export default function AdminApp({ onLogout, onOrder }) {
 
   const setPayment = async (order, status) => {
     const total = orderTotal(order)
-    const row = { order_id: order.order_id, email: order.email, status, amount_cents: status === 'paid' ? Math.round(total.total * 100) : null, paid_at: status === 'paid' ? new Date().toISOString() : null, updated_at: new Date().toISOString() }
+    const row = { order_id: order.order_id, email: order.email, status, method: payments[order.order_id]?.method || null, amount_cents: status === 'paid' ? Math.round(total.total * 100) : null, paid_at: status === 'paid' ? new Date().toISOString() : null, updated_at: new Date().toISOString() }
     const { error } = await supabase.from('order_payments').upsert(row, { onConflict: 'order_id' })
     if (error) { alert('Could not save the payment: ' + (/order_payments/.test(error.message || '') ? 'run supabase/migrations/20261027_admin_tools.sql first.' : error.message)); return }
     setPayments(prev => ({ ...prev, [order.order_id]: row }))

@@ -46,7 +46,8 @@ export default function OrdersList({
     else out.push(['Open', 'warn'])
     if (o.status !== 'cancelled') {
       const pay = paymentOf(o).status
-      out.push(pay === 'paid' ? ['Paid', 'good'] : pay === 'free' ? ['Free', 'muted'] : ['Unpaid', 'bad'])
+      const m = { card: 'card', bank: 'bank', zelle: 'Zelle', cash: 'cash' }[paymentOf(o).method] || ''
+      out.push(pay === 'paid' ? [`Paid${m ? ' · ' + m : ''}`, 'good'] : pay === 'processing' ? ['Bank transfer on its way', 'warn'] : pay === 'free' ? ['Free', 'muted'] : [m === 'card' || m === 'bank' ? `Payment not finished · ${m}` : 'Unpaid', 'bad'])
     }
     if (isHousehold(o)) out.push(['Household', 'muted'])
     if (o.rows.some(r => (r.special_notes || '').trim())) out.push(['Kitchen note', 'muted'])
@@ -97,7 +98,7 @@ export default function OrdersList({
           kv('Total', total.complimentary ? 'Complimentary' : money(total.total)),
           total.discount ? kv('Discount', `−${money(total.discount)}`) : null,
           total.messengerFee ? kv('Courier', money(total.messengerFee)) : null,
-          kv('Payment', pay.status === 'paid' ? 'Paid' : pay.status === 'free' ? 'Free' : 'Unpaid')
+          kv('Payment', `${pay.status === 'paid' ? 'Paid' : pay.status === 'processing' ? 'Bank transfer on its way' : pay.status === 'free' ? 'Free' : 'Unpaid'}${pay.method ? ' · ' + ({ card: 'card', bank: 'bank', zelle: 'Zelle', cash: 'cash' }[pay.method] || pay.method) : ''}`)
         ])}
 
         {/* Solid buttons only for the next step; the rest are quiet links */}
@@ -107,7 +108,7 @@ export default function OrdersList({
           ) : (
             <>
               {o.status !== 'delivered' && <button onClick={() => onDelivered(o)} style={primary}>Mark delivered</button>}
-              {pay.status === 'unpaid' && <button onClick={() => setPayment(o, 'paid')} style={primary}>Mark paid</button>}
+              {(pay.status === 'unpaid' || pay.status === 'processing') && <button onClick={() => setPayment(o, 'paid')} style={primary}>Mark paid</button>}
               {o.status === 'delivered' && <button onClick={() => onUndelivered(o)} style={quiet}>Mark undelivered</button>}
               {o.status === 'delivered' && <button onClick={() => onResend(o)} style={quiet}>Resend reheat email</button>}
               {o.status !== 'delivered' && onSendConfirmation && <button onClick={() => onSendConfirmation(o)} style={quiet}>Send confirmation email</button>}
