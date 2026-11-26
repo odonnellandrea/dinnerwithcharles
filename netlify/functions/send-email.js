@@ -154,7 +154,7 @@ export default async (req) => {
       ...['Chicken Parmesan', 'Coconut Lemongrass Salmon', 'Macanese Meatballs'].map(n => ({ ...sampleBase, item_type: 'entree', item_name: n, quantity: 1, total_order_price: 0 })),
       ...['Roasted Carrot Salad', 'Market Salad'].map(n => ({ ...sampleBase, item_type: 'salad', item_name: n, quantity: 1, total_order_price: 0 }))
     ]
-    const notice = orderNoticeEmail({ rows: sampleRows, profile: { first_name: 'Test', last_name: 'Customer', delivery_phone: '(555) 123-4567', delivery_address: '1 Example St, New York', delivery_option: 'home', payment_method: 'Venmo' }, siteUrl })
+    const notice = orderNoticeEmail({ rows: sampleRows, profile: { first_name: 'Test', last_name: 'Customer', delivery_phone: '(555) 123-4567', delivery_address: '1 Example St, New York', delivery_option: 'home', payment_method: 'Zelle' }, siteUrl })
     const { data: sentTest, error: testError } = await sendWithRetry({ from: EMAIL_FROM, to: ADMIN_NOTIFY_EMAIL, subject: `[Test] ${notice.subject}`, html: notice.html })
     if (testError) return json(502, { to: ADMIN_NOTIFY_EMAIL, error: testError.message || String(testError.name || 'Resend refused the email') })
     // Give Resend a moment to try delivering, then ask what happened
@@ -193,7 +193,7 @@ export default async (req) => {
     // card and bank orders are confirmed by the Stripe webhook instead). Missing row = Zelle/cash.
     let { data: payRow } = await supabase.from('order_payments').select('method, status').eq('order_id', orderId).maybeSingle()
     // "I'll pay by Zelle instead": an unfinished card order becomes a hand-settled one
-    // The customer says how they'll pay (zelle covers Zelle, Venmo and cash). Nothing is confirmed
+    // The customer says how they'll pay (zelle covers Zelle and cash). Nothing is confirmed
     // until it's paid, so the row starts unpaid and the admin's Mark paid (or Stripe) finishes it.
     const method = ['zelle', 'cash', 'card'].includes(payByRequest) ? payByRequest : null
     if (method && !byAdmin && payRow?.status !== 'paid' && payRow?.status !== 'processing' && process.env.SUPABASE_SERVICE_ROLE_KEY) {

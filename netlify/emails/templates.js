@@ -33,7 +33,7 @@ function paymentLine(price, payment) {
   if (st === 'paid') return p(`Paid ${total}${m === 'zelle' ? ' by Zelle' : m === 'cash' ? ' in cash' : ''}. Thank you, your order is confirmed.`)
   if (m === 'bank') return p(`Your bank transfer of ${total} is on its way. It usually settles within four business days, and your order is confirmed in the meantime.`)
   if (m === 'card') return p(`Your card payment of ${total} is being confirmed.`)
-  const how = payment?.instructions ? escapeHtml(payment.instructions) : 'Zelle, Venmo or cash'
+  const how = payment?.instructions ? escapeHtml(payment.instructions) : 'Zelle or cash'
   return p(`To confirm this order, please send ${total} by ${how}. Put your name in the memo. We'll confirm as soon as it arrives.`)
 }
 
@@ -336,8 +336,8 @@ export function paymentReminderEmail({ rows, siteUrl, total, method = 'card', in
     <h1 style="margin:0 0 20px 0;font-size:28px;line-height:1.25;font-weight:600;color:${GREEN};">${greet('Your order is saved, but not yet confirmed', name)}</h1>
     <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;">Your order for ${escapeHtml(deliveryDate)} is waiting on its payment of <strong style="color:${GREEN};">${money(total)}</strong>. The kitchen can’t count it until the payment arrives.</p>
     ${method === 'card'
-      ? `<p style="margin:0 0 28px 0;font-size:16px;line-height:1.7;">Finish paying below, or reply to this email if you’d rather pay by Zelle, Venmo or cash.</p>${button(payUrl, 'Finish payment')}`
-      : `<p style="margin:0 0 28px 0;font-size:16px;line-height:1.7;">Please send it by ${instructions ? escapeHtml(instructions) : 'Zelle, Venmo or cash'}, with your name in the memo, and we’ll confirm the order as soon as it lands. Or pay by card below.</p>${button(payUrl, 'Pay by card instead')}`}
+      ? `<p style="margin:0 0 28px 0;font-size:16px;line-height:1.7;">Finish paying below, or reply to this email if you’d rather pay by Zelle or cash.</p>${button(payUrl, 'Finish payment')}`
+      : `<p style="margin:0 0 28px 0;font-size:16px;line-height:1.7;">Please send it by ${instructions ? escapeHtml(instructions) : 'Zelle or cash'}, with your name in the memo, and we’ll confirm the order as soon as it lands. Or pay by card below.</p>${button(payUrl, 'Pay by card instead')}`}
     ${orderNumber(first.order_id) ? `<p style="margin:28px 0 0 0;font-size:13px;color:${MUTED};">Order ${orderNumber(first.order_id)}</p>` : ''}`
   return {
     subject: `Your order for ${deliveryDate} isn’t confirmed yet`,

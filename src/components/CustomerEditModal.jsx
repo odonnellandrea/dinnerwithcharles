@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase'
 import { nameColumns, namesFrom, isMissingNameColumns, withoutNameColumns } from '../lib/customerName'
 import { DELIVERY_OPTIONS, parseDeliveryOptions, joinDeliveryOptions, hasDeliveryOption } from '../lib/deliveryOptions'
 
-const PAYMENT_METHODS = ['Venmo', 'Zelle', 'Cash']
+const PAYMENT_METHODS = ['Zelle', 'Cash']
 
 const inputStyle = { width: '100%', padding: '10px 12px', border: '1px solid var(--a-border)', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '14px' }
 const labelStyle = { display: 'block', fontSize: '12px', fontWeight: '600', color: 'var(--a-green)', margin: '0 0 6px 0' }

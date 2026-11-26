@@ -14,7 +14,7 @@ export const CARD_SURCHARGE = 5
 export const CARD_PRICE = BASE_PRICE + CARD_SURCHARGE
 // How an order is paid. Card and bank go through Stripe; zelle and cash are confirmed by hand.
 export const PAY_METHODS = ['card', 'bank', 'zelle', 'cash']
-export const payLabel = (m) => ({ card: 'Card', bank: 'Bank transfer', zelle: 'Zelle', cash: 'Cash' }[m] || 'Zelle, Venmo or cash')
+export const payLabel = (m) => ({ card: 'Card', bank: 'Bank transfer', zelle: 'Zelle', cash: 'Cash' }[m] || 'Zelle or cash')
 export const cardSurchargeFor = (payBy) => payBy === 'card' ? CARD_SURCHARGE : 0
 
 // What messenger delivery adds to one customer's order. Zero is a real fee (waived), so only a

@@ -1,6 +1,6 @@
 # Card and bank payments (Stripe)
 
-How money moves: a customer confirms an order and picks **Card ($165)** or **Zelle, Venmo or cash
+How money moves: a customer confirms an order and picks **Card ($165)** or **Zelle or cash
 ($160)**. Card opens Stripe Checkout; Stripe tells the site when the payment is in (a webhook), which
 marks the order paid and sends the confirmation. Zelle and cash orders are **saved, not confirmed**:
 the customer gets an "order received" email with the payment instructions, the order sits in the

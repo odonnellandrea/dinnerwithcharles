@@ -9,7 +9,7 @@ import { normalizeCode, codeMessage } from '../lib/referral'
 
 // Saved as-is in users.payment_method. Older profiles may hold free text
 // (e.g. "credit card"); nothing in the app parses this value, so those stay valid.
-const PAYMENT_METHODS = ['Venmo', 'Zelle', 'Cash']
+const PAYMENT_METHODS = ['Zelle', 'Cash']
 
 // Form field -> users column, for the request-to-join answers (steps 2-5).
 // Shared by the first submission (insert) and a resubmission (update).

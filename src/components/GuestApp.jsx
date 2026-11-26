@@ -72,7 +72,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
   // Outside the walking range: orders come by Uber messenger and the fee is added
   const [messengerFee, setMessengerFee] = useState(0)
   const [pricing, setPricing] = useState(pricingFor(null)) // base package price and complimentary, from the profile
-  // How they pay: card and bank go through Stripe after the order is saved; zelle (Zelle, Venmo or cash)
+  // How they pay: card and bank go through Stripe after the order is saved; zelle (Zelle or cash)
   // confirms straight away and is settled by hand. Remembered on the profile.
   const [payBy, setPayBy] = useState('zelle')
   const [paying, setPaying] = useState(false)
@@ -371,7 +371,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
     }
   }
 
-  // They'd rather settle by Zelle, Venmo or cash: the order becomes a hand-settled one (confirmed
+  // They'd rather settle by Zelle or cash: the order becomes a hand-settled one (confirmed
   // on trust) and the confirmation with payment instructions goes out
   const switchToZelle = async (orderId) => {
     setPayNotice(null)
@@ -530,7 +530,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
           sendConfirmationEmail(orderId)
           alert('✓ Order confirmed!')
         } else {
-          // Zelle, Venmo or cash: saved and awaiting payment; the email carries the details
+          // Zelle or cash: saved and awaiting payment; the email carries the details
           sendConfirmationEmail(orderId, 'zelle')
           setPayNotice({ kind: 'awaiting', orderId })
         }
@@ -635,18 +635,18 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
 
   // Orders saved with card payment that never finished: not confirmed until paid
   const awaitingOrders = orderHistory.filter(o => o.status !== 'cancelled' && payments[o.order_id]?.status === 'unpaid' && !!payments[o.order_id]?.method)
-  const PAY_HOW = import.meta.env.VITE_PAYMENT_INSTRUCTIONS || 'Zelle, Venmo or cash'
+  const PAY_HOW = import.meta.env.VITE_PAYMENT_INSTRUCTIONS || 'Zelle or cash'
   const awaitingBanner = awaitingOrders.length > 0 && !payNotice && (
     <div style={{ background: 'var(--a-warn-bg)', border: '1px solid var(--a-warn-border)', padding: '14px 18px', marginBottom: '20px', borderRadius: '8px' }}>
       <p style={{ margin: '0 0 10px 0', color: 'var(--a-warn-ink)', fontSize: '15px', lineHeight: 1.6 }}>
         <strong>Your order for {formatDeliveryDate(awaitingOrders[0].delivery_date)} isn’t confirmed yet.</strong>{' '}
         {payments[awaitingOrders[0].order_id]?.method === 'card'
-          ? 'The card payment didn’t finish, so the kitchen hasn’t counted it. Pay now to confirm it, or pay by Zelle, Venmo or cash instead.'
+          ? 'The card payment didn’t finish, so the kitchen hasn’t counted it. Pay now to confirm it, or pay by Zelle or cash instead.'
           : `It’s confirmed as soon as your payment arrives: ${PAY_HOW}, with your name in the memo. Or pay by card now.`}
       </p>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
         <button onClick={() => startCheckout(awaitingOrders[0].order_id, 'card')} disabled={paying} style={{ padding: '8px 14px', background: 'var(--a-green)', color: 'var(--a-cream)', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: '600', fontFamily: 'inherit' }}>{payments[awaitingOrders[0].order_id]?.method === 'card' ? 'Pay now' : 'Pay by card instead'}</button>
-        {payments[awaitingOrders[0].order_id]?.method === 'card' && <button onClick={() => switchToZelle(awaitingOrders[0].order_id)} style={{ padding: '8px 14px', background: 'none', color: 'var(--a-muted)', border: 'none', textDecoration: 'underline', cursor: 'pointer', fontSize: '13px', fontFamily: 'inherit' }}>I’ll pay by Zelle, Venmo or cash</button>}
+        {payments[awaitingOrders[0].order_id]?.method === 'card' && <button onClick={() => switchToZelle(awaitingOrders[0].order_id)} style={{ padding: '8px 14px', background: 'none', color: 'var(--a-muted)', border: 'none', textDecoration: 'underline', cursor: 'pointer', fontSize: '13px', fontFamily: 'inherit' }}>I’ll pay by Zelle or cash</button>}
       </div>
     </div>
   )
@@ -721,10 +721,10 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
                 </>
               ) : (
                 <>
-                  <p style={{ margin: '0 0 10px 0', color: 'var(--a-warn-ink)', fontSize: '15px', lineHeight: 1.6 }}><strong>Your order is saved, but the card payment didn’t finish.</strong> Pay now to confirm it, or we can settle by Zelle, Venmo or cash.</p>
+                  <p style={{ margin: '0 0 10px 0', color: 'var(--a-warn-ink)', fontSize: '15px', lineHeight: 1.6 }}><strong>Your order is saved, but the card payment didn’t finish.</strong> Pay now to confirm it, or we can settle by Zelle or cash.</p>
                   <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                     <button onClick={() => startCheckout(payNotice.orderId, 'card')} disabled={paying} style={{ padding: '8px 14px', background: 'var(--a-green)', color: 'var(--a-cream)', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: '600', fontFamily: 'inherit' }}>Pay by card</button>
-                    <button onClick={() => switchToZelle(payNotice.orderId)} style={{ padding: '8px 14px', background: 'none', color: 'var(--a-muted)', border: 'none', textDecoration: 'underline', cursor: 'pointer', fontSize: '13px', fontFamily: 'inherit' }}>I’ll pay by Zelle, Venmo or cash</button>
+                    <button onClick={() => switchToZelle(payNotice.orderId)} style={{ padding: '8px 14px', background: 'none', color: 'var(--a-muted)', border: 'none', textDecoration: 'underline', cursor: 'pointer', fontSize: '13px', fontFamily: 'inherit' }}>I’ll pay by Zelle or cash</button>
                   </div>
                 </>
               )}
@@ -839,11 +839,11 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
           {!pricing.complimentary && (
             <div style={{ background: 'var(--a-surface)', padding: '20px', borderRadius: '8px', border: '1px solid var(--a-border)', marginBottom: '20px' }}>
               <h3 style={{ color: 'var(--a-green)', marginTop: '0', marginBottom: '4px' }}>How would you like to pay?</h3>
-              <p style={{ margin: '0 0 14px 0', fontSize: '13px', color: 'var(--a-muted)' }}>The base package is ${pricing.basePrice + CARD_SURCHARGE} by card, or ${pricing.basePrice} by Zelle, Venmo or cash.</p>
+              <p style={{ margin: '0 0 14px 0', fontSize: '13px', color: 'var(--a-muted)' }}>The base package is ${pricing.basePrice + CARD_SURCHARGE} by card, or ${pricing.basePrice} by Zelle or cash.</p>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' }}>
                 {[
                   ['card', 'Card', `$${pricing.basePrice + CARD_SURCHARGE}`, 'Apple Pay, Google Pay or any card'],
-                  ['zelle', 'Zelle, Venmo or cash', `$${pricing.basePrice}`, 'Confirmed once your payment lands']
+                  ['zelle', 'Zelle or cash', `$${pricing.basePrice}`, 'Confirmed once your payment lands']
                 ].map(([key, label, amount, note]) => {
                   const on = payBy === key
                   return (
@@ -856,7 +856,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
                 })}
               </div>
               <p style={{ margin: '12px 0 0 0', fontSize: '12px', color: 'var(--a-muted)' }}>
-                {payBy === 'zelle' ? 'Your order is saved now and confirmed as soon as your Zelle, Venmo or cash payment arrives. Payment details are on the next screen and in your email. The kitchen only cooks confirmed orders.' : 'You’ll finish the payment securely on the next screen. Your order isn’t confirmed, and the kitchen won’t cook it, until the payment goes through.'}
+                {payBy === 'zelle' ? 'Your order is saved now and confirmed as soon as your Zelle or cash payment arrives. Payment details are on the next screen and in your email. The kitchen only cooks confirmed orders.' : 'You’ll finish the payment securely on the next screen. Your order isn’t confirmed, and the kitchen won’t cook it, until the payment goes through.'}
               </p>
             </div>
           )}
