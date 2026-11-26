@@ -36,8 +36,12 @@ export default async (req) => {
   const family = emailList(url.searchParams.get('family'))
   const rob = emailList(url.searchParams.get('rob'))
 
-  const { data: orders, error: ordersError } = await supabase.from('Orders').select('*').eq('delivery_date', date).neq('status', 'cancelled')
+  const { data: allOrders, error: ordersError } = await supabase.from('Orders').select('*').eq('delivery_date', date).neq('status', 'cancelled')
   if (ordersError) return json(502, { error: 'Could not read the orders: ' + ordersError.message })
+  // A card checkout that was never finished isn't a confirmed order, so the kitchen doesn't cook for it
+  const { data: payRows } = await supabase.from('order_payments').select('order_id, status, method').in('order_id', [...new Set((allOrders || []).map(r => r.order_id))])
+  const unconfirmed = new Set((payRows || []).filter(p => p.status === 'unpaid' && (p.method === 'card' || p.method === 'bank')).map(p => p.order_id))
+  const orders = (allOrders || []).filter(r => !unconfirmed.has(r.order_id))
   if (!orders?.length) return json(409, { error: `There are no orders for ${shortDate(date)}` })
 
   let info

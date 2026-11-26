@@ -322,6 +322,25 @@ export function joinRequestEmail({ request, siteUrl }) {
 
 // To the admin when a customer places an order. rows: the Orders rows for that order_id;
 // profile: the customer's users row (for address, phone and how they'd like to receive it).
+// To a customer whose card checkout wasn't finished: the order is saved, not confirmed
+export function paymentReminderEmail({ rows, siteUrl, total }) {
+  const first = rows[0]
+  const name = firstName(first.customer_name)
+  const deliveryDate = formatDeliveryDate(first.delivery_date)
+  const payUrl = `${siteUrl}/?pay=${encodeURIComponent(first.order_id)}`
+  const body = `
+    ${eyebrow('Almost there')}
+    <h1 style="margin:0 0 20px 0;font-size:28px;line-height:1.25;font-weight:600;color:${GREEN};">${greet('Your order is saved, but not yet confirmed', name)}</h1>
+    <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;">Your order for ${escapeHtml(deliveryDate)} is waiting on its card payment of <strong style="color:${GREEN};">${money(total)}</strong>. The kitchen can’t count it until the payment goes through.</p>
+    <p style="margin:0 0 28px 0;font-size:16px;line-height:1.7;">Finish paying below, or reply to this email if you’d rather pay by Zelle, Venmo or cash and we’ll confirm it by hand.</p>
+    ${button(payUrl, 'Finish payment')}
+    ${orderNumber(first.order_id) ? `<p style="margin:28px 0 0 0;font-size:13px;color:${MUTED};">Order ${orderNumber(first.order_id)}</p>` : ''}`
+  return {
+    subject: `Your order for ${deliveryDate} isn’t confirmed yet`,
+    html: layout({ siteUrl, preheader: 'Finish the card payment to confirm your order.', body })
+  }
+}
+
 export function orderNoticeEmail({ rows, profile = {}, messengerFee = 0, discount = 0, discountCodes = [], basePrice, complimentary = false, siteUrl }) {
   const first = rows[0]
   const name = [profile.first_name, profile.last_name].filter(Boolean).join(' ') || (first.customer_name && !first.customer_name.includes('@') ? first.customer_name : '') || first.email

@@ -79,7 +79,8 @@ export default function ThisWeek({ onOpenOrders }) {
       const { basePrice, complimentary } = pricingFor(profile)
       const price = priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee: messengerFeeFor(profile), discount: discounts[o.order_id] || 0, basePrice, complimentary, payBy: payments[o.order_id]?.method || null })
       const pay = complimentary ? 'free' : 'unpaid' // default; the saved row wins at render time
-      return { ...o, name: profile ? displayName(profile) : (o.name && !o.name.includes('@') ? o.name : o.email), entrees: count('entree'), sides: count('salad'), addons: count('addon'), total: price.total, food: price.complimentary ? 0 : price.total - price.messengerFee, complimentary, pay, household: profile?.household === true,
+      const awaiting = payments[o.order_id]?.status === 'unpaid' && (payments[o.order_id]?.method === 'card' || payments[o.order_id]?.method === 'bank')
+      return { ...o, name: profile ? displayName(profile) : (o.name && !o.name.includes('@') ? o.name : o.email), entrees: count('entree'), sides: count('salad'), addons: count('addon'), total: price.total, food: price.complimentary ? 0 : price.total - price.messengerFee, complimentary, pay, household: profile?.household === true, awaiting, phone: profile?.phone_number || profile?.delivery_phone || '',
         allergies: (profile?.allergies || '').trim(), health: (profile?.health_restrictions || '').trim(), preferences: (profile?.preference_restrictions || '').trim() }
     }).sort((a, b) => a.name.localeCompare(b.name))
 
@@ -93,7 +94,8 @@ export default function ThisWeek({ onOpenOrders }) {
     const stillWaiting = notOrdered.filter(p => !isAwayOn(awayByUser[p.id], deliveryDate))
     // Dish tallies: how many of each, and who, for the bars
     const tally = { entree: {}, salad: {}, addon: {} }
-    orders.forEach(o => o.rows.forEach(r => {
+    // Unfinished card payments aren't confirmed, so the kitchen doesn't count them yet
+    orders.filter(o => !o.awaiting).forEach(o => o.rows.forEach(r => {
       const bucket = tally[r.item_type]; if (!bucket) return
       const entry = bucket[r.item_name] ||= { name: r.item_name, count: 0, who: [] }
       entry.count += Number(r.quantity || 0)
@@ -118,12 +120,19 @@ export default function ThisWeek({ onOpenOrders }) {
   const payOf = (o) => payments[o.order_id]?.status || o.pay
   const methodOf = (o) => ({ card: 'card', bank: 'bank', zelle: 'Zelle', cash: 'cash' }[payments[o.order_id]?.method] || '')
   const paidOn = (o) => payments[o.order_id]?.paid_at
-  const setPayment = async (o, status) => {
-    const row = { order_id: o.order_id, email: o.email, status, amount_cents: status === 'paid' ? Math.round(o.total * 100) : null, paid_at: status === 'paid' ? new Date().toISOString() : null, updated_at: new Date().toISOString() }
+  const setPayment = async (o, status, method) => {
+    const row = { order_id: o.order_id, email: o.email, status, method: method || payments[o.order_id]?.method || null, amount_cents: status === 'paid' ? Math.round(o.total * 100) : null, paid_at: status === 'paid' ? new Date().toISOString() : null, updated_at: new Date().toISOString() }
     const { error: saveError } = await supabase.from('order_payments').upsert(row, { onConflict: 'order_id' })
     if (saveError) { alert('Could not save the payment: ' + saveError.message); return }
     setPayments(prev => ({ ...prev, [o.order_id]: row }))
   }
+  const cancelOrder = async (o) => {
+    if (!window.confirm(`Cancel ${o.name}'s order? They'll be able to place a new one for this delivery date.`)) return
+    const { error } = await supabase.from('Orders').update({ status: 'cancelled' }).eq('order_id', o.order_id)
+    if (error) { alert('Could not cancel: ' + error.message); return }
+    load()
+  }
+  const quietLink = { background: 'none', border: 'none', padding: 0, color: 'var(--a-quiet)', textDecoration: 'underline', cursor: 'pointer', fontSize: '12px', fontFamily: 'inherit' }
   // Same as the Orders tab: mark delivered, then email the reheat guide (once per order)
   const markDelivered = async (o, delivered) => {
     const { error: updateError } = await supabase.from('Orders').update({ status: delivered ? 'delivered' : 'pending' }).eq('order_id', o.order_id)
@@ -146,7 +155,8 @@ export default function ThisWeek({ onOpenOrders }) {
     }
   }
   // Customers only: household orders (Mom, parents) are listed below but not counted
-  const customerOrders = ordered.filter(o => !o.household)
+  const customerOrders = ordered.filter(o => !o.household && !o.awaiting)
+  const awaitingOrders = ordered.filter(o => o.awaiting)
   const unpaid = customerOrders.filter(o => payOf(o) === 'unpaid').length
   // Food only: the courier fee is passed through at cost, so it isn't income
   const expected = customerOrders.reduce((n, o) => n + o.food, 0)
@@ -205,8 +215,8 @@ export default function ThisWeek({ onOpenOrders }) {
             </div>
           )}
 
-          {ordered.some(o => o.special_notes || o.allergies || o.health || o.preferences) && (() => {
-            const flagged = ordered.filter(o => o.special_notes || o.allergies || o.health || o.preferences)
+          {ordered.some(o => !o.awaiting && (o.special_notes || o.allergies || o.health || o.preferences)) && (() => {
+            const flagged = ordered.filter(o => !o.awaiting && (o.special_notes || o.allergies || o.health || o.preferences))
             const clip = (text, n = 48) => text.length > n ? text.slice(0, n - 1).trimEnd() + '…' : text
             return (
               <div style={{ ...card, borderLeft: '4px solid var(--a-gold)' }}>
@@ -275,6 +285,27 @@ export default function ThisWeek({ onOpenOrders }) {
               </p>
             )}
           </div>
+
+          {awaitingOrders.length > 0 && (
+            <div style={{ ...card, background: 'var(--a-warn-bg)', border: '1px solid var(--a-warn-border)' }}>
+              <h3 style={{ color: 'var(--a-warn-ink)', margin: '0 0 4px 0', fontSize: '16px' }}>Awaiting payment ({awaitingOrders.length})</h3>
+              <p style={{ margin: '0 0 10px 0', fontSize: '12px', color: 'var(--a-warn-ink)' }}>Card checkout wasn’t finished. Not confirmed and not counted for the kitchen until paid, confirmed by you, or switched to Zelle.</p>
+              {awaitingOrders.map(o => (
+                <div key={o.order_id} style={{ padding: '8px 0', borderTop: '1px solid var(--a-warn-border)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}>
+                    <span style={{ fontSize: '14px', fontWeight: '600', color: 'var(--a-ink)' }}>{o.name}</span>
+                    <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--a-ink)' }}>${o.total.toFixed(2)}</span>
+                  </div>
+                  <p style={{ margin: '2px 0 6px 0', fontSize: '12px', color: 'var(--a-muted)' }}>{o.entrees} entrée{o.entrees === 1 ? '' : 's'} · {o.sides} side{o.sides === 1 ? '' : 's'}{o.addons ? ` · ${o.addons} add-on${o.addons === 1 ? '' : 's'}` : ''}</p>
+                  <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
+                    {o.phone && <a href={`sms:${String(o.phone).replace(/[^\d+]/g, '')}&body=${encodeURIComponent(`Hi ${o.name.split(' ')[0]}, your Dinner with Charles order for Monday is saved but the card payment didn’t go through, so it isn’t confirmed yet. You can finish it under Order History at dinnerwithcharles.com, or let us know if you’d rather pay by Zelle, Venmo or cash.`)}`} style={{ padding: '5px 12px', background: 'var(--a-green)', color: 'var(--a-cream)', fontSize: '12px', fontWeight: '600', textDecoration: 'none' }}>Text</a>}
+                    <button onClick={() => setPayment(o, 'unpaid', 'zelle')} style={quietLink}>Confirm anyway (Zelle or cash)</button>
+                    <button onClick={() => cancelOrder(o)} style={{ ...quietLink, color: 'var(--a-bad-ink)' }}>Cancel order</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
           <div style={card}>
             <h3 style={{ color: 'var(--a-green)', margin: '0 0 12px 0', fontSize: '16px' }}>Ordered ({customerOrders.length}{ordered.length > customerOrders.length ? ` + ${ordered.length - customerOrders.length} household` : ''})</h3>

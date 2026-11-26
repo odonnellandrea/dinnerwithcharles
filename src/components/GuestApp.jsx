@@ -371,6 +371,22 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
     }
   }
 
+  // They'd rather settle by Zelle, Venmo or cash: the order becomes a hand-settled one (confirmed
+  // on trust) and the confirmation with payment instructions goes out
+  const switchToZelle = async (orderId) => {
+    setPayNotice(null)
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      await fetch('/.netlify/functions/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` },
+        body: JSON.stringify({ type: 'order_confirmation', order_id: orderId, pay_by: 'zelle' })
+      })
+    } catch (err) { console.error('Confirmation email failed:', err) }
+    await fetchOrderHistory()
+    alert('✓ Order confirmed. Payment details are in your email.')
+  }
+
   const sendConfirmationEmail = async (orderId) => {
     try {
       const { data: { session } } = await supabase.auth.getSession()
@@ -613,6 +629,20 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
     )
   }
 
+  // Orders saved with card payment that never finished: not confirmed until paid
+  const awaitingOrders = orderHistory.filter(o => o.status !== 'cancelled' && payments[o.order_id]?.status === 'unpaid' && (payments[o.order_id]?.method === 'card' || payments[o.order_id]?.method === 'bank'))
+  const awaitingBanner = awaitingOrders.length > 0 && !payNotice && (
+    <div style={{ background: 'var(--a-warn-bg)', border: '1px solid var(--a-warn-border)', padding: '14px 18px', marginBottom: '20px', borderRadius: '8px' }}>
+      <p style={{ margin: '0 0 10px 0', color: 'var(--a-warn-ink)', fontSize: '15px', lineHeight: 1.6 }}>
+        <strong>Your order for {formatDeliveryDate(awaitingOrders[0].delivery_date)} isn’t confirmed yet.</strong> The card payment didn’t finish, so the kitchen hasn’t counted it. Pay now to confirm it, or switch to Zelle, Venmo or cash.
+      </p>
+      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        <button onClick={() => startCheckout(awaitingOrders[0].order_id, 'card')} disabled={paying} style={{ padding: '8px 14px', background: 'var(--a-green)', color: 'var(--a-cream)', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: '600', fontFamily: 'inherit' }}>Pay now</button>
+        <button onClick={() => switchToZelle(awaitingOrders[0].order_id)} style={{ padding: '8px 14px', background: 'none', color: 'var(--a-muted)', border: 'none', textDecoration: 'underline', cursor: 'pointer', fontSize: '13px', fontFamily: 'inherit' }}>I’ll pay by Zelle, Venmo or cash</button>
+      </div>
+    </div>
+  )
+
   const deliveryBanner = (
     <div style={{ background: 'var(--a-surface)', border: '1px solid var(--a-border)', borderLeft: '4px solid var(--a-green)', padding: '14px 18px', marginBottom: '24px', display: 'flex', flexWrap: 'wrap', gap: '10px 40px' }}>
       <div>
@@ -681,7 +711,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
                   <p style={{ margin: '0 0 10px 0', color: 'var(--a-warn-ink)', fontSize: '15px', lineHeight: 1.6 }}><strong>Your order is saved, but the card payment didn’t finish.</strong> Pay now to confirm it, or we can settle by Zelle, Venmo or cash.</p>
                   <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                     <button onClick={() => startCheckout(payNotice.orderId, 'card')} disabled={paying} style={{ padding: '8px 14px', background: 'var(--a-green)', color: 'var(--a-cream)', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: '600', fontFamily: 'inherit' }}>Pay by card</button>
-                    <button onClick={() => { setPayNotice(null); sendConfirmationEmail(payNotice.orderId) }} style={{ padding: '8px 14px', background: 'none', color: 'var(--a-muted)', border: 'none', textDecoration: 'underline', cursor: 'pointer', fontSize: '13px', fontFamily: 'inherit' }}>I’ll pay by Zelle, Venmo or cash</button>
+                    <button onClick={() => switchToZelle(payNotice.orderId)} style={{ padding: '8px 14px', background: 'none', color: 'var(--a-muted)', border: 'none', textDecoration: 'underline', cursor: 'pointer', fontSize: '13px', fontFamily: 'inherit' }}>I’ll pay by Zelle, Venmo or cash</button>
                   </div>
                 </>
               )}
@@ -694,7 +724,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
               <div key={order.order_id} style={{ background: 'var(--a-surface)', padding: '20px', borderRadius: '8px', marginBottom: '20px', border: '1px solid var(--a-border)', opacity: order.status === 'cancelled' ? 0.6 : 1 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '12px' }}>
                   <h3 style={{ color: 'var(--a-green)', margin: 0 }}>{formatDeliveryDate(order.delivery_date)}</h3>
-                  <span style={{ fontSize: '11px', letterSpacing: '0.14em', textTransform: 'uppercase', color: order.status === 'cancelled' ? 'var(--a-bad-ink)' : 'var(--a-gold)', fontWeight: '600' }}>{customerStatusLabel(order.status)}</span>
+                  <span style={{ fontSize: '11px', letterSpacing: '0.14em', textTransform: 'uppercase', color: order.status === 'cancelled' ? 'var(--a-bad-ink)' : 'var(--a-gold)', fontWeight: '600' }}>{awaitingOrders.some(a => a.order_id === order.order_id) ? 'Awaiting payment' : customerStatusLabel(order.status)}</span>
                 </div>
                 {order.items.map((item, idx) => (
                   <p key={idx} style={{ margin: '6px 0', color: 'var(--a-muted)', fontSize: '14px' }}>
@@ -710,7 +740,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
                     : pay.status === 'paid' ? `Paid${pay.method === 'card' ? ' by card' : pay.method === 'bank' ? ' by bank transfer' : ''}`
                     : pay.status === 'processing' ? 'Bank transfer on its way'
                     : pay.status === 'free' ? 'Complimentary'
-                    : (pay.method === 'card' || pay.method === 'bank') ? 'Payment not finished' : null
+                    : (pay.method === 'card' || pay.method === 'bank') ? 'Not confirmed until paid' : null
                   const owed = pay && pay.status === 'unpaid' && (pay.method === 'card' || pay.method === 'bank') && order.status !== 'delivered'
                   return (
                     <div style={{ marginTop: '12px', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
@@ -813,7 +843,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
                 })}
               </div>
               <p style={{ margin: '12px 0 0 0', fontSize: '12px', color: 'var(--a-muted)' }}>
-                {payBy === 'zelle' ? 'Payment details come with your confirmation email. Your order is saved right away and confirmed when the payment lands.' : 'You’ll finish the payment securely on the next screen, and your order is confirmed the moment it goes through.'}
+                {payBy === 'zelle' ? 'Payment details come with your confirmation email. Your order is saved right away and confirmed when the payment lands.' : 'You’ll finish the payment securely on the next screen. Your order isn’t confirmed, and the kitchen won’t cook it, until the payment goes through.'}
               </p>
             </div>
           )}
@@ -879,6 +909,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
 
         {!loading && !error && placedOrder && (
           <>
+            {awaitingBanner}
             {deliveryBanner}
             <div style={{ background: 'var(--a-surface)', padding: '32px', border: '1px solid var(--a-border)', marginBottom: '20px' }}>
               <p style={{ margin: '0 0 6px 0', fontSize: '11px', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--a-gold)', fontWeight: '600' }}>Order placed</p>
@@ -925,6 +956,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
               <p style={{ margin: '4px 0 0 0', fontSize: '15px', fontStyle: 'italic', color: 'var(--a-muted)', fontFamily: "Georgia, 'Times New Roman', Times, serif" }}>from our kitchen to your table</p>
             </div>
 
+            {awaitingBanner}
             {deliveryBanner}
 
             {menuItems.intro?.map((text, idx) => (

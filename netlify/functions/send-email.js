@@ -39,7 +39,7 @@ export default async (req) => {
     return json(400, { error: 'Invalid JSON' })
   }
   // resend: admin asked to send the reheat email again, even if it already went out
-  const { type, order_id: orderId, user_id: userId, delivery_date: deliveryDate, resend: isResend = false } = payload || {}
+  const { type, order_id: orderId, user_id: userId, delivery_date: deliveryDate, resend: isResend = false, pay_by: payByRequest } = payload || {}
   const siteUrl = process.env.URL || new URL(req.url).origin
   const resend = new Resend(process.env.RESEND_API_KEY)
   // Resend allows about two requests a second, and an order sends two emails back to back.
@@ -191,7 +191,14 @@ export default async (req) => {
     const { basePrice, complimentary } = pricingFor(profile)
     // How this order is being paid (Zelle or cash orders confirm straight away with instructions;
     // card and bank orders are confirmed by the Stripe webhook instead). Missing row = Zelle/cash.
-    const { data: payRow } = await supabase.from('order_payments').select('method, status').eq('order_id', orderId).maybeSingle()
+    let { data: payRow } = await supabase.from('order_payments').select('method, status').eq('order_id', orderId).maybeSingle()
+    // "I'll pay by Zelle instead": an unfinished card order becomes a hand-settled one
+    if (payByRequest === 'zelle' && !byAdmin && payRow?.status !== 'paid' && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      const admin = createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
+      await admin.from('order_payments').upsert({ order_id: orderId, email: customerEmail, status: 'unpaid', method: 'zelle', stripe_session_id: null, updated_at: new Date().toISOString() }, { onConflict: 'order_id' })
+      await supabase.from('users').update({ pay_by: 'zelle' }).eq('id', user.id)
+      payRow = { method: 'zelle', status: 'unpaid' }
+    }
     const payment = { method: payRow?.method || profile?.pay_by || null, status: payRow?.status || 'unpaid', instructions: process.env.PAYMENT_INSTRUCTIONS || '' }
     message = orderConfirmationEmail({ rows, siteUrl, messengerFee, discount, basePrice, complimentary, payment })
     adminNotice = { rows, profile: profile || {}, messengerFee, discount, discountCodes, basePrice, complimentary }
