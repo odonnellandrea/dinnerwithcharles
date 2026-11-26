@@ -189,7 +189,11 @@ export default async (req) => {
     const discount = (discounts || []).reduce((n, d) => n + Number(d.amount_cents || 0), 0) / 100
     const discountCodes = [...new Set((discounts || []).map(d => d.code).filter(Boolean))]
     const { basePrice, complimentary } = pricingFor(profile)
-    message = orderConfirmationEmail({ rows, siteUrl, messengerFee, discount, basePrice, complimentary })
+    // How this order is being paid (Zelle or cash orders confirm straight away with instructions;
+    // card and bank orders are confirmed by the Stripe webhook instead). Missing row = Zelle/cash.
+    const { data: payRow } = await supabase.from('order_payments').select('method, status').eq('order_id', orderId).maybeSingle()
+    const payment = { method: payRow?.method || profile?.pay_by || null, status: payRow?.status || 'unpaid', instructions: process.env.PAYMENT_INSTRUCTIONS || '' }
+    message = orderConfirmationEmail({ rows, siteUrl, messengerFee, discount, basePrice, complimentary, payment })
     adminNotice = { rows, profile: profile || {}, messengerFee, discount, discountCodes, basePrice, complimentary }
   } else if (type === 'reheat_link') {
     if (!isAdminEmail(user.email)) return json(403, { error: 'Admin only' })

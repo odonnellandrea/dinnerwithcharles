@@ -22,6 +22,20 @@ const firstName = (customerName) => {
 // "Dinner has arrived, Jiaqi." or just "Dinner has arrived."
 const greet = (text, name) => (name ? `${text}, ${escapeHtml(name)}.` : `${text}.`)
 
+// The Payment box of the confirmation: what happened, or what to do
+function paymentLine(price, payment) {
+  const p = (text) => `<p style="margin:0;font-size:15px;line-height:1.7;color:#333333;">${text}</p>`
+  const total = `<strong style="color:${GREEN};">${money(price.total)}</strong>`
+  if (price.complimentary) return p('This order is on us. Nothing to pay.')
+  const m = payment?.method, st = payment?.status
+  if (m === 'card' && st === 'paid') return p(`Paid ${total} by card. Thank you.`)
+  if (m === 'bank' && st === 'paid') return p(`Paid ${total} by bank transfer. Thank you.`)
+  if (m === 'bank') return p(`Your bank transfer of ${total} is on its way. It usually settles within four business days, and your order is confirmed in the meantime.`)
+  if (m === 'card') return p(`Your card payment of ${total} is being confirmed.`)
+  const how = payment?.instructions ? escapeHtml(payment.instructions) : 'Zelle, Venmo or cash'
+  return p(`Please send ${total} by ${how}.${orderNumber(price.orderId || '') ? '' : ''} We'll confirm your order as soon as it arrives.`)
+}
+
 const money = (n) => `${Number(n) < 0 ? "−" : ""}$${Math.abs(Number(n)).toFixed(2)}`
 
 // delivery_date is a plain YYYY-MM-DD; format it without letting a timezone shift the day
@@ -79,7 +93,9 @@ const ITEM_GROUPS = [
 ]
 
 // rows: the Orders rows for one order_id (one row per item)
-export function orderConfirmationEmail({ rows, siteUrl, messengerFee = 0, discount = 0, basePrice, complimentary = false }) {
+// payment: { method: card|bank|zelle|cash, status: paid|processing|unpaid|free, instructions } decides the
+// price (card costs more) and the Payment box (paid, processing, or how to pay)
+export function orderConfirmationEmail({ rows, siteUrl, messengerFee = 0, discount = 0, basePrice, complimentary = false, payment = null }) {
   const first = rows[0]
   const name = firstName(first.customer_name)
   const deliveryDate = formatDeliveryDate(first.delivery_date)
@@ -87,7 +103,7 @@ export function orderConfirmationEmail({ rows, siteUrl, messengerFee = 0, discou
   const count = (type) => rows.filter(r => r.item_type === type).reduce((n, r) => n + Number(r.quantity || 0), 0)
   // add-on rows store the unit price in dollars
   const addOnsCost = rows.filter(r => r.item_type === 'addon').reduce((n, r) => n + Number(r.total_order_price || 0) * Number(r.quantity || 0), 0)
-  const price = priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee: Number(messengerFee) || 0, discount: Number(discount) || 0, ...(basePrice != null ? { basePrice: Number(basePrice) } : {}), complimentary })
+  const price = priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee: Number(messengerFee) || 0, discount: Number(discount) || 0, ...(basePrice != null ? { basePrice: Number(basePrice) } : {}), complimentary, payBy: payment?.method || null })
 
   const groups = ITEM_GROUPS.map(({ type, label }) => {
     const items = rows.filter(r => r.item_type === type)
@@ -139,6 +155,7 @@ export function orderConfirmationEmail({ rows, siteUrl, messengerFee = 0, discou
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:40px 0 0 0;border-top:1px solid ${BORDER};">
       <tr><td colspan="2" style="padding-top:20px;"></td></tr>
       ${priceRow('Base package (3 entrées + 2 sides)', price.basePrice)}
+      ${price.cardSurcharge > 0 ? priceRow('Card payment', price.cardSurcharge) : ''}
       ${price.entreeUpcharge > 0 ? priceRow(`Extra entrées (${price.extraEntrees})`, price.entreeUpcharge) : ''}
       ${price.saladUpcharge > 0 ? priceRow(`Extra sides (${price.extraSalads})`, price.saladUpcharge) : ''}
       ${price.addOnsCost > 0 ? priceRow('Add-ons', price.addOnsCost) : ''}
@@ -154,9 +171,7 @@ export function orderConfirmationEmail({ rows, siteUrl, messengerFee = 0, discou
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:32px 0 0 0;background:${CREAM};border:1px solid ${BORDER};">
       <tr><td style="padding:24px 28px;">
         ${eyebrow('Payment')}
-        ${price.complimentary
-          ? `<p style="margin:0;font-size:15px;line-height:1.7;color:#333333;">This order is on us. Nothing to pay.</p>`
-          : `<p style="margin:0;font-size:15px;line-height:1.7;color:#333333;">Payment of <strong style="color:${GREEN};">${money(price.total)}</strong> is due upon order, by Venmo, Zelle or cash.</p>`}
+        ${paymentLine(price, payment)}
       </td></tr>
     </table>
 

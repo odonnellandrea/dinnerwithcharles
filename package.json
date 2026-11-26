@@ -13,7 +13,8 @@
     "pdfkit": "^0.20.2",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "resend": "^6.28.1"
+    "resend": "^6.28.1",
+    "stripe": "^23.2.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.0.0",

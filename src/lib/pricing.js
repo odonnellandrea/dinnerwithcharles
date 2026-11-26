@@ -8,6 +8,14 @@ export const EXTRA_SALAD_PRICE = 15
 // Default per customer; admin sets the real cost on each customer's card.
 export const MESSENGER_FEE = 12
 export const MESSENGER_FEE_RANGE = '$12–18'
+// Paying by card costs this much more on the base package (New York asks that the card price be the
+// one shown publicly, so the site quotes CARD_PRICE and offers bank, Zelle or cash at the base price).
+export const CARD_SURCHARGE = 5
+export const CARD_PRICE = BASE_PRICE + CARD_SURCHARGE
+// How an order is paid. Card and bank go through Stripe; zelle and cash are confirmed by hand.
+export const PAY_METHODS = ['card', 'bank', 'zelle', 'cash']
+export const payLabel = (m) => ({ card: 'Card', bank: 'Bank transfer', zelle: 'Zelle', cash: 'Cash' }[m] || 'Zelle, Venmo or cash')
+export const cardSurchargeFor = (payBy) => payBy === 'card' ? CARD_SURCHARGE : 0
 
 // What messenger delivery adds to one customer's order. Zero is a real fee (waived), so only a
 // missing or invalid value falls back to the default.
@@ -25,15 +33,18 @@ export function pricingFor(profile) {
 
 // discount (dollars) comes off the food only, never the messenger fee, and never below zero.
 // A complimentary order costs nothing at all.
-export function priceOrder({ entreeCount, saladCount, addOnsCost = 0, messengerFee = 0, discount = 0, basePrice = BASE_PRICE, complimentary = false }) {
+export function priceOrder({ entreeCount, saladCount, addOnsCost = 0, messengerFee = 0, discount = 0, basePrice = BASE_PRICE, complimentary = false, payBy = null }) {
   const extraEntrees = Math.max(0, entreeCount - BASE_ENTREES)
   const extraSalads = Math.max(0, saladCount - BASE_SALADS)
   const entreeUpcharge = extraEntrees * EXTRA_ENTREE_PRICE
   const saladUpcharge = extraSalads * EXTRA_SALAD_PRICE
-  const subtotal = basePrice + entreeUpcharge + saladUpcharge + addOnsCost
+  const cardSurcharge = complimentary ? 0 : cardSurchargeFor(payBy)
+  const subtotal = basePrice + cardSurcharge + entreeUpcharge + saladUpcharge + addOnsCost
   const discountTaken = Math.min(Math.max(Number(discount) || 0, 0), subtotal)
   return {
     basePrice,
+    payBy,
+    cardSurcharge,
     complimentary,
     extraEntrees,
     extraSalads,
