@@ -16,6 +16,14 @@ export const CARD_PRICE = BASE_PRICE + CARD_SURCHARGE
 export const PAY_METHODS = ['card', 'bank', 'zelle', 'cash']
 export const payLabel = (m) => ({ card: 'Card', bank: 'Bank transfer', zelle: 'Zelle', cash: 'Cash' }[m] || 'Zelle or cash')
 export const cardSurchargeFor = (payBy) => payBy === 'card' ? CARD_SURCHARGE : 0
+// New York sales tax (NYC rate), added on top of food and delivery for orders delivered from this
+// date on. The same maths runs on the review screen, the email, the admin and Stripe Checkout, so
+// card and Zelle customers see the same tax line.
+export const TAX_RATE = 0.08875
+export const TAX_STARTS = '2027-01-01'
+export const TAX_LABEL = 'NY sales tax (8.875%)'
+export const taxRateFor = (deliveryDate) => deliveryDate && String(deliveryDate).slice(0, 10) >= TAX_STARTS ? TAX_RATE : 0
+const cents = (n) => Math.round(n * 100) / 100
 
 // What messenger delivery adds to one customer's order. Zero is a real fee (waived), so only a
 // missing or invalid value falls back to the default.
@@ -33,7 +41,7 @@ export function pricingFor(profile) {
 
 // discount (dollars) comes off the food only, never the messenger fee, and never below zero.
 // A complimentary order costs nothing at all.
-export function priceOrder({ entreeCount, saladCount, addOnsCost = 0, messengerFee = 0, discount = 0, basePrice = BASE_PRICE, complimentary = false, payBy = null }) {
+export function priceOrder({ entreeCount, saladCount, addOnsCost = 0, messengerFee = 0, discount = 0, basePrice = BASE_PRICE, complimentary = false, payBy = null, deliveryDate = null }) {
   const extraEntrees = Math.max(0, entreeCount - BASE_ENTREES)
   const extraSalads = Math.max(0, saladCount - BASE_SALADS)
   const entreeUpcharge = extraEntrees * EXTRA_ENTREE_PRICE
@@ -41,6 +49,8 @@ export function priceOrder({ entreeCount, saladCount, addOnsCost = 0, messengerF
   const cardSurcharge = complimentary ? 0 : cardSurchargeFor(payBy)
   const subtotal = basePrice + cardSurcharge + entreeUpcharge + saladUpcharge + addOnsCost
   const discountTaken = Math.min(Math.max(Number(discount) || 0, 0), subtotal)
+  const taxRate = complimentary ? 0 : taxRateFor(deliveryDate)
+  const tax = cents((subtotal - discountTaken + messengerFee) * taxRate)
   return {
     basePrice,
     payBy,
@@ -54,6 +64,8 @@ export function priceOrder({ entreeCount, saladCount, addOnsCost = 0, messengerF
     messengerFee,
     subtotal,
     discount: discountTaken,
-    total: complimentary ? 0 : subtotal - discountTaken + messengerFee
+    taxRate,
+    tax,
+    total: complimentary ? 0 : cents(subtotal - discountTaken + messengerFee + tax)
   }
 }

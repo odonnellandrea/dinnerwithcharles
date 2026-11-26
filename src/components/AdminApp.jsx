@@ -315,7 +315,7 @@ export default function AdminApp({ onLogout, onOrder }) {
     const count = (type) => order.rows.filter(r => r.item_type === type).reduce((n, r) => n + Number(r.quantity || 0), 0)
     const addOnsCost = order.rows.filter(r => r.item_type === 'addon').reduce((n, r) => n + Number(r.total_order_price || 0) * Number(r.quantity || 0), 0)
     const { basePrice, complimentary } = pricingFor(profile)
-    return priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee: messengerFeeFor(profile), discount: discountsByOrder[order.order_id] || 0, basePrice, complimentary, payBy: payments[order.order_id]?.method || null })
+    return priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee: messengerFeeFor(profile), discount: discountsByOrder[order.order_id] || 0, basePrice, complimentary, payBy: payments[order.order_id]?.method || null, deliveryDate: order.rows[0]?.delivery_date })
   }
 
   // Paid / unpaid / free for an order: the saved row, or free for a complimentary customer, else unpaid

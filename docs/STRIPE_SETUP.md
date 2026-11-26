@@ -47,7 +47,9 @@ events) and its signing secret, and redeploy. Nothing else changes.
 
 ## Sales tax (from January 1)
 
-Stripe Tax does the New York calculation per order. Before January: register for the NY Certificate
-of Authority, then in Stripe → Tax add New York as a registration with a January 1 start date. The
-checkout code will then pass `automatic_tax: { enabled: true }` and mark the food line as prepared
-food; that is a one-line change once the registration exists.
+The site adds NY sales tax itself (NYC rate, 8.875%, on food plus delivery) to every order
+delivered on or after January 1, 2027: the review screen, the emails, the admin totals and the
+Stripe Checkout page all show the same "NY sales tax" line, whether the customer pays by card or
+Zelle. The rate and start date live in `src/lib/pricing.js` (`TAX_RATE`, `TAX_STARTS`). Stripe Tax
+is not used, so there is nothing to switch on in Stripe; register for the NY Certificate of
+Authority before January and file from the order totals.

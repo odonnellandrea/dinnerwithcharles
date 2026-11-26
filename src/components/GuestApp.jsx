@@ -9,7 +9,7 @@ import AwayDates from './AwayDates'
 import { formatRange, isAwayOn } from '../lib/awayDates'
 import StayInTouchPrompt from './StayInTouchPrompt'
 import { TIME_SLOTS, serializeWindows, formatWindows } from '../lib/deliveryWindows'
-import { priceOrder, EXTRA_ENTREE_PRICE, EXTRA_SALAD_PRICE, CARD_SURCHARGE, messengerFeeFor, pricingFor } from '../lib/pricing'
+import { priceOrder, EXTRA_ENTREE_PRICE, EXTRA_SALAD_PRICE, CARD_SURCHARGE, messengerFeeFor, pricingFor, TAX_LABEL } from '../lib/pricing'
 import { normalizeCode, formatCents } from '../lib/referral'
 import { downloadPdf } from '../lib/downloadPdf'
 import { fetchSheetMenu, getCachedSheetMenu } from '../lib/sheetMenu'
@@ -594,7 +594,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
     // Code discount first, then credit, neither past what the food costs
     const codeOff = Math.min(pendingDiscount.newCents / 100, foodOnly.subtotal)
     const creditOff = Math.min(pendingDiscount.creditCents / 100, foodOnly.subtotal - codeOff)
-    const { extraEntrees, extraSalads, entreeUpcharge, saladUpcharge, cardSurcharge, total: grandTotal } = priceOrder({ entreeCount: totalEntrees, saladCount: totalSalads, addOnsCost: addOnsBase + depositCost, messengerFee, discount: codeOff + creditOff, basePrice: pricing.basePrice, complimentary: pricing.complimentary, payBy })
+    const { extraEntrees, extraSalads, entreeUpcharge, saladUpcharge, cardSurcharge, tax, total: grandTotal } = priceOrder({ entreeCount: totalEntrees, saladCount: totalSalads, addOnsCost: addOnsBase + depositCost, messengerFee, discount: codeOff + creditOff, basePrice: pricing.basePrice, complimentary: pricing.complimentary, deliveryDate, payBy })
 
     return (
       <div>
@@ -622,6 +622,9 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
         )}
         {messengerFee > 0 && (
           <p style={{ margin: '4px 0', fontSize: '13px', color: 'var(--a-muted)' }}>Messenger delivery (estimate, at cost): ${messengerFee.toFixed(2)}</p>
+        )}
+        {tax > 0 && (
+          <p style={{ margin: '4px 0', fontSize: '13px', color: 'var(--a-muted)' }}>{TAX_LABEL}: ${tax.toFixed(2)}</p>
         )}
         {pricing.complimentary && (
           <p style={{ margin: '4px 0', fontSize: '13px', color: 'var(--a-green)' }}>Complimentary: no charge for this order</p>

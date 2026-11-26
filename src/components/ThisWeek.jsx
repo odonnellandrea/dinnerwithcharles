@@ -77,7 +77,7 @@ export default function ThisWeek({ onOpenOrders }) {
       const count = (type) => o.rows.filter(r => r.item_type === type).reduce((n, r) => n + Number(r.quantity || 0), 0)
       const addOnsCost = o.rows.filter(r => r.item_type === 'addon').reduce((n, r) => n + Number(r.total_order_price || 0) * Number(r.quantity || 0), 0)
       const { basePrice, complimentary } = pricingFor(profile)
-      const price = priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee: messengerFeeFor(profile), discount: discounts[o.order_id] || 0, basePrice, complimentary, payBy: payments[o.order_id]?.method || null })
+      const price = priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee: messengerFeeFor(profile), discount: discounts[o.order_id] || 0, basePrice, complimentary, payBy: payments[o.order_id]?.method || null, deliveryDate: o.rows[0]?.delivery_date })
       const pay = complimentary ? 'free' : 'unpaid' // default; the saved row wins at render time
       // Nothing is confirmed until it's paid. Orders placed before payments were recorded (no row) count as before.
       const awaiting = payments[o.order_id]?.status === 'unpaid' && !!payments[o.order_id]?.method && !complimentary

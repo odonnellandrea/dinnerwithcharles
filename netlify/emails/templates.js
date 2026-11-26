@@ -1,4 +1,4 @@
-import { priceOrder, MESSENGER_FEE_RANGE } from '../../src/lib/pricing.js'
+import { priceOrder, MESSENGER_FEE_RANGE, TAX_LABEL } from '../../src/lib/pricing.js'
 import { formatWindows } from '../../src/lib/deliveryWindows.js'
 import { deliveryOptionLabel } from '../../src/lib/deliveryOptions.js'
 import { orderNumber } from '../../src/lib/orderNumber.js'
@@ -104,7 +104,7 @@ export function orderConfirmationEmail({ rows, siteUrl, messengerFee = 0, discou
   const count = (type) => rows.filter(r => r.item_type === type).reduce((n, r) => n + Number(r.quantity || 0), 0)
   // add-on rows store the unit price in dollars
   const addOnsCost = rows.filter(r => r.item_type === 'addon').reduce((n, r) => n + Number(r.total_order_price || 0) * Number(r.quantity || 0), 0)
-  const price = priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee: Number(messengerFee) || 0, discount: Number(discount) || 0, ...(basePrice != null ? { basePrice: Number(basePrice) } : {}), complimentary, payBy: payment?.method || null })
+  const price = priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee: Number(messengerFee) || 0, discount: Number(discount) || 0, deliveryDate: first.delivery_date, ...(basePrice != null ? { basePrice: Number(basePrice) } : {}), complimentary, payBy: payment?.method || null })
 
   const groups = ITEM_GROUPS.map(({ type, label }) => {
     const items = rows.filter(r => r.item_type === type)
@@ -164,6 +164,7 @@ export function orderConfirmationEmail({ rows, siteUrl, messengerFee = 0, discou
       ${price.addOnsCost > 0 ? priceRow('Add-ons', price.addOnsCost) : ''}
       ${price.discount > 0 ? priceRow('Referral discount', -price.discount) : ''}
       ${price.messengerFee > 0 ? priceRow('Messenger delivery (estimate, at cost)', price.messengerFee) : ''}
+      ${price.tax > 0 ? priceRow(TAX_LABEL, price.tax) : ''}
       ${price.complimentary ? priceRow('Complimentary', -(price.subtotal - price.discount + price.messengerFee)) : ''}
       <tr>
         <td style="padding:20px 0 0 0;border-top:2px solid ${GOLD};font-size:16px;font-weight:700;color:${GREEN};">Total</td>
@@ -352,7 +353,7 @@ export function orderNoticeEmail({ rows, profile = {}, messengerFee = 0, discoun
 
   const count = (type) => rows.filter(r => r.item_type === type).reduce((n, r) => n + Number(r.quantity || 0), 0)
   const addOnsCost = rows.filter(r => r.item_type === 'addon').reduce((n, r) => n + Number(r.total_order_price || 0) * Number(r.quantity || 0), 0)
-  const price = priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee: Number(messengerFee) || 0, discount: Number(discount) || 0, ...(basePrice != null ? { basePrice: Number(basePrice) } : {}), complimentary })
+  const price = priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee: Number(messengerFee) || 0, discount: Number(discount) || 0, deliveryDate: first.delivery_date, ...(basePrice != null ? { basePrice: Number(basePrice) } : {}), complimentary })
 
   const groups = ITEM_GROUPS.map(({ type, label }) => {
     const items = rows.filter(r => r.item_type === type)
@@ -399,6 +400,7 @@ export function orderNoticeEmail({ rows, profile = {}, messengerFee = 0, discoun
       ${price.addOnsCost > 0 ? `<tr><td style="padding:5px 0;font-size:14px;color:${MUTED};">Add-ons</td><td align="right" style="padding:5px 0;font-size:14px;color:${MUTED};">${money(price.addOnsCost)}</td></tr>` : ''}
       ${price.discount > 0 ? `<tr><td style="padding:5px 0;font-size:14px;color:${MUTED};">Discount${discountCodes.length ? ` (${escapeHtml(discountCodes.join(', '))})` : ''}</td><td align="right" style="padding:5px 0;font-size:14px;color:${MUTED};">${money(-price.discount)}</td></tr>` : ''}
       ${price.messengerFee > 0 ? `<tr><td style="padding:5px 0;font-size:14px;color:${MUTED};">Messenger delivery (estimate)</td><td align="right" style="padding:5px 0;font-size:14px;color:${MUTED};">${money(price.messengerFee)}</td></tr>` : ''}
+      ${price.tax > 0 ? `<tr><td style="padding:5px 0;font-size:14px;color:${MUTED};">${TAX_LABEL}</td><td align="right" style="padding:5px 0;font-size:14px;color:${MUTED};">${money(price.tax)}</td></tr>` : ''}
       <tr>
         <td style="padding:14px 0 0 0;border-top:2px solid ${GOLD};font-size:16px;font-weight:700;color:${GREEN};">Total</td>
         <td align="right" style="padding:14px 0 0 0;border-top:2px solid ${GOLD};font-size:16px;font-weight:700;color:${GREEN};">${money(price.total)}</td>

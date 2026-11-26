@@ -1,6 +1,6 @@
 import Stripe from 'stripe'
 import { createClient } from '@supabase/supabase-js'
-import { priceOrder, messengerFeeFor, pricingFor } from '../../src/lib/pricing.js'
+import { priceOrder, messengerFeeFor, pricingFor, TAX_LABEL } from '../../src/lib/pricing.js'
 
 // POST /.netlify/functions/create-checkout  { order_id, pay_by: 'card' | 'bank' }
 // With the customer's Supabase token. Prices the order they just placed (card costs the card price),
@@ -43,12 +43,13 @@ export default async (req) => {
   const count = (type) => rows.filter(r => r.item_type === type).reduce((n, r) => n + Number(r.quantity || 0), 0)
   const addOnsCost = rows.filter(r => r.item_type === 'addon').reduce((n, r) => n + Number(r.total_order_price || 0) * Number(r.quantity || 0), 0)
   const { basePrice, complimentary } = pricingFor(profile)
-  const price = priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee: messengerFeeFor(profile), discount, basePrice, complimentary, payBy })
+  const price = priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee: messengerFeeFor(profile), discount, basePrice, complimentary, payBy, deliveryDate: rows[0].delivery_date })
   if (complimentary || price.total <= 0) return json(409, { error: 'There is nothing to pay on this order' })
 
   const siteUrl = process.env.URL || new URL(req.url).origin
   const foodCents = Math.round((price.subtotal - price.discount) * 100)
   const courierCents = Math.round(price.messengerFee * 100)
+  const taxCents = Math.round(price.tax * 100)
   const delivery = rows[0].delivery_date
   const summary = [plural(count('entree'), 'entrée'), plural(count('salad'), 'side'), count('addon') ? plural(count('addon'), 'add-on') : ''].filter(Boolean).join(', ')
 
@@ -66,7 +67,8 @@ export default async (req) => {
       payment_intent_data: { metadata: { order_id: orderId, email: user.email, pay_by: payBy } },
       line_items: [
         { quantity: 1, price_data: { currency: 'usd', unit_amount: foodCents, product_data: { name: `Dinner with Charles · delivery ${longDate(delivery)}`, description: `${summary}${price.discount > 0 ? ` · referral discount applied` : ''}` } } },
-        ...(courierCents > 0 ? [{ quantity: 1, price_data: { currency: 'usd', unit_amount: courierCents, product_data: { name: 'Messenger delivery (at cost)' } } }] : [])
+        ...(courierCents > 0 ? [{ quantity: 1, price_data: { currency: 'usd', unit_amount: courierCents, product_data: { name: 'Messenger delivery (at cost)' } } }] : []),
+        ...(taxCents > 0 ? [{ quantity: 1, price_data: { currency: 'usd', unit_amount: taxCents, product_data: { name: TAX_LABEL } } }] : [])
       ],
       success_url: `${siteUrl}/?paid=${encodeURIComponent(orderId)}`,
       cancel_url: `${siteUrl}/?pay=${encodeURIComponent(orderId)}`
