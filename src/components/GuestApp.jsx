@@ -237,7 +237,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
     if (data?.name) setProfileName(data.name)
     setMessengerFee(messengerFeeFor(data))
     setPricing(pricingFor(data))
-    if (data?.pay_by) setPayBy(data.pay_by)
+    if (data?.pay_by) setPayBy(data.pay_by === 'card' ? 'card' : 'zelle')
     // Ask once about email/text updates. Needs the notification_prefs_set_at column
     // (20261013_notification_prefs_set_at.sql); without it the prompt could never be dismissed.
     if (!error && data && 'notification_prefs_set_at' in data && !data.notification_prefs_set_at) {
@@ -674,10 +674,9 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
                 <p style={{ margin: 0, color: 'var(--a-green)', fontSize: '15px', lineHeight: 1.6 }}><strong>Thank you.</strong> Your payment is in and your order is confirmed. A confirmation email is on its way.</p>
               ) : (
                 <>
-                  <p style={{ margin: '0 0 10px 0', color: 'var(--a-warn-ink)', fontSize: '15px', lineHeight: 1.6 }}><strong>Your order is saved, but the payment didn’t finish.</strong> Pay now to confirm it, or we can settle by Zelle, Venmo or cash.</p>
+                  <p style={{ margin: '0 0 10px 0', color: 'var(--a-warn-ink)', fontSize: '15px', lineHeight: 1.6 }}><strong>Your order is saved, but the card payment didn’t finish.</strong> Pay now to confirm it, or we can settle by Zelle, Venmo or cash.</p>
                   <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                     <button onClick={() => startCheckout(payNotice.orderId, 'card')} disabled={paying} style={{ padding: '8px 14px', background: 'var(--a-green)', color: 'var(--a-cream)', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: '600', fontFamily: 'inherit' }}>Pay by card</button>
-                    <button onClick={() => startCheckout(payNotice.orderId, 'bank')} disabled={paying} style={{ padding: '8px 14px', background: 'var(--a-surface)', color: 'var(--a-green)', border: '1px solid var(--a-green)', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: '600', fontFamily: 'inherit' }}>Pay by bank</button>
                     <button onClick={() => { setPayNotice(null); sendConfirmationEmail(payNotice.orderId) }} style={{ padding: '8px 14px', background: 'none', color: 'var(--a-muted)', border: 'none', textDecoration: 'underline', cursor: 'pointer', fontSize: '13px', fontFamily: 'inherit' }}>I’ll pay by Zelle, Venmo or cash</button>
                   </div>
                 </>
@@ -793,11 +792,10 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
           {!pricing.complimentary && (
             <div style={{ background: 'var(--a-surface)', padding: '20px', borderRadius: '8px', border: '1px solid var(--a-border)', marginBottom: '20px' }}>
               <h3 style={{ color: 'var(--a-green)', marginTop: '0', marginBottom: '4px' }}>How would you like to pay?</h3>
-              <p style={{ margin: '0 0 14px 0', fontSize: '13px', color: 'var(--a-muted)' }}>The base package is ${pricing.basePrice + CARD_SURCHARGE} by card, or ${pricing.basePrice} by bank transfer, Zelle, Venmo or cash.</p>
+              <p style={{ margin: '0 0 14px 0', fontSize: '13px', color: 'var(--a-muted)' }}>The base package is ${pricing.basePrice + CARD_SURCHARGE} by card, or ${pricing.basePrice} by Zelle, Venmo or cash.</p>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' }}>
                 {[
                   ['card', 'Card', `$${pricing.basePrice + CARD_SURCHARGE}`, 'Apple Pay, Google Pay or any card'],
-                  ['bank', 'Bank transfer', `$${pricing.basePrice}`, 'Link your bank once, one tap after'],
                   ['zelle', 'Zelle, Venmo or cash', `$${pricing.basePrice}`, 'We confirm once it arrives']
                 ].map(([key, label, amount, note]) => {
                   const on = payBy === key

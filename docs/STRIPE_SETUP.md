@@ -1,9 +1,10 @@
 # Card and bank payments (Stripe)
 
-How money moves: a customer confirms an order, picks **Card ($165)**, **Bank transfer ($160)** or
-**Zelle, Venmo or cash ($160)**. Card and bank open Stripe Checkout; Stripe tells the site when the
-payment is in (a webhook), which marks the order paid and sends the confirmation. Zelle and cash
-confirm straight away with payment instructions in the email, and you tap Mark paid when it lands.
+How money moves: a customer confirms an order and picks **Card ($165)** or **Zelle, Venmo or cash
+($160)**. Card opens Stripe Checkout; Stripe tells the site when the payment is in (a webhook), which
+marks the order paid and sends the confirmation. Zelle and cash confirm straight away with payment
+instructions in the email, and you tap Mark paid when it lands. (Bank debit through Stripe is built
+but not offered to customers; it can be switched on later by adding the tile back.)
 
 ## Netlify environment variables
 
@@ -24,11 +25,8 @@ Already set from before: `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO`, `ADMI
    `https://dinnerwithcharles.com/.netlify/functions/stripe-webhook`
    Events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
    `checkout.session.async_payment_failed`. Copy the signing secret into `STRIPE_WEBHOOK_SECRET`.
-2. **Bank transfers**: Settings → Payment methods → turn on *ACH Direct Debit* (US bank account).
-   Checkout uses instant verification through Financial Connections, so the customer logs into
-   their bank once and pays with one tap afterwards.
-3. **Public details**: business name "Dinner with Charles", statement descriptor like `DINNER W CHARLES`.
-4. **Apple Pay / Google Pay** are on by default for Checkout on the stripe.com domain.
+2. **Public details**: business name "Dinner with Charles", statement descriptor like `DINNER W CHARLES`.
+3. **Apple Pay / Google Pay** are on by default for Checkout on the stripe.com domain.
 
 ## Testing in test mode
 
@@ -36,9 +34,6 @@ With the test keys in Netlify and the test-mode webhook pointing at the site:
 
 - Card: use `4242 4242 4242 4242`, any future expiry, any CVC. The order should turn **Paid · card**
   on This Week within a few seconds and the confirmation email should arrive.
-- Bank: choose the test bank, account `000123456789`, routing `110000000`. The order shows
-  **Bank transfer on its way**; Stripe settles test payments after a short delay and the pill
-  changes to **Paid · bank** with no second email.
 - Failure: card `4000 0000 0000 0002` is declined on Stripe's page; the order stays saved and the
   customer sees Pay now in Order History.
 
