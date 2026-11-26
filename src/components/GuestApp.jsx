@@ -9,7 +9,7 @@ import AwayDates from './AwayDates'
 import { formatRange, isAwayOn } from '../lib/awayDates'
 import StayInTouchPrompt from './StayInTouchPrompt'
 import { TIME_SLOTS, serializeWindows, formatWindows } from '../lib/deliveryWindows'
-import { priceOrder, EXTRA_ENTREE_PRICE, EXTRA_SALAD_PRICE, messengerFeeFor, pricingFor } from '../lib/pricing'
+import { priceOrder, EXTRA_ENTREE_PRICE, EXTRA_SALAD_PRICE, CARD_SURCHARGE, messengerFeeFor, pricingFor } from '../lib/pricing'
 import { normalizeCode, formatCents } from '../lib/referral'
 import { downloadPdf } from '../lib/downloadPdf'
 import { fetchSheetMenu, getCachedSheetMenu } from '../lib/sheetMenu'
@@ -68,6 +68,12 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
   // Outside the walking range: orders come by Uber messenger and the fee is added
   const [messengerFee, setMessengerFee] = useState(0)
   const [pricing, setPricing] = useState(pricingFor(null)) // base package price and complimentary, from the profile
+  // How they pay: card and bank go through Stripe after the order is saved; zelle (Zelle, Venmo or cash)
+  // confirms straight away and is settled by hand. Remembered on the profile.
+  const [payBy, setPayBy] = useState('zelle')
+  const [paying, setPaying] = useState(false)
+  const [payments, setPayments] = useState({}) // order_id -> order_payments row (their own)
+  const [payNotice, setPayNotice] = useState(null) // { kind: 'paid' | 'pay', orderId } after coming back from Stripe
   const [awayRanges, setAwayRanges] = useState([]) // their away dates, for "not ordering this week"
   const [skipBusy, setSkipBusy] = useState(false)
   // From the referral_codes migration: { newCents, creditCents } this customer could take off an order
@@ -83,6 +89,14 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
     checkNotificationPrefs()
     fetchPendingDiscount()
     fetchAwayRanges()
+
+    // Back from Stripe: /?paid=ORDER (payment done) or /?pay=ORDER (they left without paying)
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('paid') || params.get('pay')) {
+      setPayNotice({ kind: params.get('paid') ? 'paid' : 'pay', orderId: params.get('paid') || params.get('pay') })
+      setScreen('history')
+      window.history.replaceState(null, '', window.location.pathname)
+    }
 
     // Deep link from the delivered email: /?reheat=YYYY-MM-DD
     const reheat = new URLSearchParams(window.location.search).get('reheat')
@@ -223,6 +237,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
     if (data?.name) setProfileName(data.name)
     setMessengerFee(messengerFeeFor(data))
     setPricing(pricingFor(data))
+    if (data?.pay_by) setPayBy(data.pay_by)
     // Ask once about email/text updates. Needs the notification_prefs_set_at column
     // (20261013_notification_prefs_set_at.sql); without it the prompt could never be dismissed.
     if (!error && data && 'notification_prefs_set_at' in data && !data.notification_prefs_set_at) {
@@ -265,6 +280,9 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
         // Newest delivery first; YYYY-MM-DD strings sort correctly as text
         setOrderHistory(Object.values(grouped).sort((a, b) => String(b.delivery_date || '').localeCompare(String(a.delivery_date || ''))))
       }
+      // Paid, processing or still owed, per order (missing row and no Stripe = settled by hand)
+      const { data: pays } = await supabase.from('order_payments').select('*').eq('email', user.email)
+      if (pays) setPayments(Object.fromEntries(pays.map(r => [r.order_id, r])))
     } catch (err) {
       console.error('Failed to load order history:', err)
     }
@@ -327,6 +345,28 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
   }
 
   // Best effort: a failed email shouldn't stop the order from going through
+  // Opens Stripe Checkout for an order. Returns true once the browser is on its way there.
+  const startCheckout = async (orderId, method) => {
+    setPaying(true)
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      const res = await fetch('/.netlify/functions/create-checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` },
+        body: JSON.stringify({ order_id: orderId, pay_by: method })
+      })
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok || !body.url) { alert('We couldn’t open the payment page: ' + (body.error || res.status) + '. Your order is saved; you can pay from Order History.'); return false }
+      window.location.assign(body.url)
+      return true
+    } catch (err) {
+      alert('We couldn’t open the payment page: ' + err.message + '. Your order is saved; you can pay from Order History.')
+      return false
+    } finally {
+      setPaying(false)
+    }
+  }
+
   const sendConfirmationEmail = async (orderId) => {
     try {
       const { data: { session } } = await supabase.auth.getSession()
@@ -458,8 +498,18 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
           const { error: redeemError } = await supabase.rpc('redeem_discounts', { oid: orderId, subtotal_cents: subtotalCents })
           if (redeemError) console.error('Could not apply the referral discount:', redeemError)
         }
-        sendConfirmationEmail(orderId)
-        alert('✓ Order confirmed!')
+        // Remember how they like to pay (their own row)
+        supabase.from('users').update({ pay_by: payBy }).eq('id', user.id).then(() => {})
+        if (!pricing.complimentary && (payBy === 'card' || payBy === 'bank')) {
+          // Card or bank: Stripe takes it from here; the webhook confirms the order and sends the email
+          const started = await startCheckout(orderId, payBy)
+          if (started) return
+          // Stripe couldn't start. The order is saved; they can pay from Order History.
+          setPayNotice({ kind: 'pay', orderId })
+        } else {
+          sendConfirmationEmail(orderId)
+          alert('✓ Order confirmed!')
+        }
         setSelectedEntrees({})
         setSelectedSalads({})
         setSelectedAddOns({})
@@ -520,11 +570,14 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
     // Code discount first, then credit, neither past what the food costs
     const codeOff = Math.min(pendingDiscount.newCents / 100, foodOnly.subtotal)
     const creditOff = Math.min(pendingDiscount.creditCents / 100, foodOnly.subtotal - codeOff)
-    const { extraEntrees, extraSalads, entreeUpcharge, saladUpcharge, total: grandTotal } = priceOrder({ entreeCount: totalEntrees, saladCount: totalSalads, addOnsCost: addOnsBase + depositCost, messengerFee, discount: codeOff + creditOff, basePrice: pricing.basePrice, complimentary: pricing.complimentary })
+    const { extraEntrees, extraSalads, entreeUpcharge, saladUpcharge, cardSurcharge, total: grandTotal } = priceOrder({ entreeCount: totalEntrees, saladCount: totalSalads, addOnsCost: addOnsBase + depositCost, messengerFee, discount: codeOff + creditOff, basePrice: pricing.basePrice, complimentary: pricing.complimentary, payBy })
 
     return (
       <div>
         <p style={{ margin: '0 0 6px 0', fontSize: '13px', color: 'var(--a-muted)' }}>Base Package (3 entrées + 2 sides): ${pricing.basePrice.toFixed(2)}</p>
+        {cardSurcharge > 0 && (
+          <p style={{ margin: '4px 0', fontSize: '13px', color: 'var(--a-muted)' }}>Card payment: ${cardSurcharge.toFixed(2)}</p>
+        )}
         {entreeUpcharge > 0 && (
           <p style={{ margin: '4px 0', fontSize: '13px', color: 'var(--a-muted)' }}>Extra Entrées ({extraEntrees}): ${entreeUpcharge.toFixed(2)} @ ${EXTRA_ENTREE_PRICE} each</p>
         )}
@@ -615,6 +668,22 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
     return page(
         <>
           <h2 style={{ color: 'var(--a-green)', marginBottom: '20px' }}>Order History</h2>
+          {payNotice && (
+            <div style={{ background: payNotice.kind === 'paid' ? 'var(--a-good-bg)' : 'var(--a-warn-bg)', border: `1px solid ${payNotice.kind === 'paid' ? 'var(--a-border)' : 'var(--a-warn-border)'}`, padding: '16px 18px', marginBottom: '20px', borderRadius: '8px' }}>
+              {payNotice.kind === 'paid' ? (
+                <p style={{ margin: 0, color: 'var(--a-green)', fontSize: '15px', lineHeight: 1.6 }}><strong>Thank you.</strong> Your payment is in and your order is confirmed. A confirmation email is on its way.</p>
+              ) : (
+                <>
+                  <p style={{ margin: '0 0 10px 0', color: 'var(--a-warn-ink)', fontSize: '15px', lineHeight: 1.6 }}><strong>Your order is saved, but the payment didn’t finish.</strong> Pay now to confirm it, or we can settle by Zelle, Venmo or cash.</p>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    <button onClick={() => startCheckout(payNotice.orderId, 'card')} disabled={paying} style={{ padding: '8px 14px', background: 'var(--a-green)', color: 'var(--a-cream)', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: '600', fontFamily: 'inherit' }}>Pay by card</button>
+                    <button onClick={() => startCheckout(payNotice.orderId, 'bank')} disabled={paying} style={{ padding: '8px 14px', background: 'var(--a-surface)', color: 'var(--a-green)', border: '1px solid var(--a-green)', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: '600', fontFamily: 'inherit' }}>Pay by bank</button>
+                    <button onClick={() => { setPayNotice(null); sendConfirmationEmail(payNotice.orderId) }} style={{ padding: '8px 14px', background: 'none', color: 'var(--a-muted)', border: 'none', textDecoration: 'underline', cursor: 'pointer', fontSize: '13px', fontFamily: 'inherit' }}>I’ll pay by Zelle, Venmo or cash</button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
           {orderHistory.length === 0 ? (
             <p style={{ color: 'var(--a-muted)' }}>No orders yet</p>
           ) : (
@@ -632,6 +701,21 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
                 {formatWindows(order.delivery_time_slot) && (
                   <p style={{ margin: '12px 0 0 0', color: 'var(--a-muted)', fontSize: '14px' }}><strong>Delivery windows:</strong> {formatWindows(order.delivery_time_slot)}</p>
                 )}
+                {order.status !== 'cancelled' && !pricing.complimentary && (() => {
+                  const pay = payments[order.order_id]
+                  const label = !pay ? null
+                    : pay.status === 'paid' ? `Paid${pay.method === 'card' ? ' by card' : pay.method === 'bank' ? ' by bank transfer' : ''}`
+                    : pay.status === 'processing' ? 'Bank transfer on its way'
+                    : pay.status === 'free' ? 'Complimentary'
+                    : (pay.method === 'card' || pay.method === 'bank') ? 'Payment not finished' : null
+                  const owed = pay && pay.status === 'unpaid' && (pay.method === 'card' || pay.method === 'bank') && order.status !== 'delivered'
+                  return (
+                    <div style={{ marginTop: '12px', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                      {label && <span style={{ fontSize: '12px', fontWeight: '600', padding: '3px 9px', background: pay.status === 'paid' || pay.status === 'free' ? 'var(--a-good-bg)' : 'var(--a-warn-bg)', color: pay.status === 'paid' || pay.status === 'free' ? 'var(--a-green)' : 'var(--a-warn-ink)' }}>{label}</span>}
+                      {owed && <button onClick={() => startCheckout(order.order_id, pay.method)} disabled={paying} style={{ padding: '6px 12px', background: 'var(--a-green)', color: 'var(--a-cream)', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: '600', fontFamily: 'inherit' }}>Pay now</button>}
+                    </div>
+                  )
+                })()}
                 {order.status === 'delivered' && (
                   <button
                     onClick={() => { setReheatDate(order.delivery_date); setScreen('reheat') }}
@@ -706,6 +790,32 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
             )}
           </div>
 
+          {!pricing.complimentary && (
+            <div style={{ background: 'var(--a-surface)', padding: '20px', borderRadius: '8px', border: '1px solid var(--a-border)', marginBottom: '20px' }}>
+              <h3 style={{ color: 'var(--a-green)', marginTop: '0', marginBottom: '4px' }}>How would you like to pay?</h3>
+              <p style={{ margin: '0 0 14px 0', fontSize: '13px', color: 'var(--a-muted)' }}>The base package is ${pricing.basePrice + CARD_SURCHARGE} by card, or ${pricing.basePrice} by bank transfer, Zelle, Venmo or cash.</p>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' }}>
+                {[
+                  ['card', 'Card', `$${pricing.basePrice + CARD_SURCHARGE}`, 'Apple Pay, Google Pay or any card'],
+                  ['bank', 'Bank transfer', `$${pricing.basePrice}`, 'Link your bank once, one tap after'],
+                  ['zelle', 'Zelle, Venmo or cash', `$${pricing.basePrice}`, 'We confirm once it arrives']
+                ].map(([key, label, amount, note]) => {
+                  const on = payBy === key
+                  return (
+                    <button key={key} type="button" onClick={() => setPayBy(key)} aria-pressed={on}
+                      style={{ textAlign: 'left', padding: '12px 14px', background: on ? 'var(--a-green)' : 'var(--a-surface)', color: on ? 'var(--a-cream)' : 'var(--a-ink)', border: `2px solid ${on ? 'var(--a-green)' : 'var(--a-border)'}`, borderRadius: '8px', cursor: 'pointer', fontFamily: 'inherit' }}>
+                      <span style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', fontWeight: '700', fontSize: '14px' }}><span>{label}</span><span>{amount}</span></span>
+                      <span style={{ display: 'block', marginTop: '4px', fontSize: '12px', opacity: 0.85 }}>{note}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              <p style={{ margin: '12px 0 0 0', fontSize: '12px', color: 'var(--a-muted)' }}>
+                {payBy === 'zelle' ? 'Payment details come with your confirmation email. Your order is saved right away and confirmed when the payment lands.' : 'You’ll finish the payment securely on the next screen, and your order is confirmed the moment it goes through.'}
+              </p>
+            </div>
+          )}
+
           <div style={{ background: 'var(--a-cream)', padding: '20px', borderRadius: '8px', marginBottom: '20px', border: '1px solid var(--a-border)' }}>
             <h3 style={{ color: 'var(--a-green)', marginTop: '0', marginBottom: '16px' }}>Order Total</h3>
             {(!pendingDiscount.hasCode || checkoutCodeNote) && (
@@ -749,9 +859,10 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
             </button>
             <button
               onClick={handleConfirmOrder}
-              style={{ flex: 1, padding: '12px', background: 'var(--a-green)', color: 'var(--a-cream)', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '14px', fontWeight: '600' }}
+              disabled={paying}
+              style={{ flex: 1, padding: '12px', background: 'var(--a-green)', color: 'var(--a-cream)', border: 'none', borderRadius: '6px', cursor: paying ? 'wait' : 'pointer', fontSize: '14px', fontWeight: '600', opacity: paying ? 0.7 : 1 }}
             >
-              Confirm Order
+              {paying ? 'Opening payment…' : (!pricing.complimentary && (payBy === 'card' || payBy === 'bank')) ? 'Confirm & Pay' : 'Confirm Order'}
             </button>
           </div>
         </>,
