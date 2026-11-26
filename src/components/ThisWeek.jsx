@@ -155,6 +155,7 @@ export default function ThisWeek({ onOpenOrders }) {
     }
   }
   // Customers only: household orders (Mom, parents) are listed below but not counted
+  const confirmedOrders = ordered.filter(o => !o.awaiting)
   const customerOrders = ordered.filter(o => !o.household && !o.awaiting)
   const awaitingOrders = ordered.filter(o => o.awaiting)
   const unpaid = customerOrders.filter(o => payOf(o) === 'unpaid').length
@@ -308,9 +309,9 @@ export default function ThisWeek({ onOpenOrders }) {
           )}
 
           <div style={card}>
-            <h3 style={{ color: 'var(--a-green)', margin: '0 0 12px 0', fontSize: '16px' }}>Ordered ({customerOrders.length}{ordered.length > customerOrders.length ? ` + ${ordered.length - customerOrders.length} household` : ''})</h3>
-            {ordered.length === 0 && <p style={{ margin: 0, fontSize: '14px', color: 'var(--a-muted)' }}>No orders yet for this date.</p>}
-            {ordered.map(o => {
+            <h3 style={{ color: 'var(--a-green)', margin: '0 0 12px 0', fontSize: '16px' }}>Ordered ({customerOrders.length}{confirmedOrders.length > customerOrders.length ? ` + ${confirmedOrders.length - customerOrders.length} household` : ''})</h3>
+            {confirmedOrders.length === 0 && <p style={{ margin: 0, fontSize: '14px', color: 'var(--a-muted)' }}>No orders yet for this date.</p>}
+            {confirmedOrders.map(o => {
               const pay = payOf(o)
               const delivered = o.status === 'delivered'
               const done = delivered && pay !== 'unpaid'
