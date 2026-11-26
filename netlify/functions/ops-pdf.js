@@ -40,7 +40,7 @@ export default async (req) => {
   if (ordersError) return json(502, { error: 'Could not read the orders: ' + ordersError.message })
   // A card checkout that was never finished isn't a confirmed order, so the kitchen doesn't cook for it
   const { data: payRows } = await supabase.from('order_payments').select('order_id, status, method').in('order_id', [...new Set((allOrders || []).map(r => r.order_id))])
-  const unconfirmed = new Set((payRows || []).filter(p => p.status === 'unpaid' && (p.method === 'card' || p.method === 'bank')).map(p => p.order_id))
+  const unconfirmed = new Set((payRows || []).filter(p => p.status === 'unpaid' && p.method).map(p => p.order_id))
   const orders = (allOrders || []).filter(r => !unconfirmed.has(r.order_id))
   if (!orders?.length) return json(409, { error: `There are no orders for ${shortDate(date)}` })
 

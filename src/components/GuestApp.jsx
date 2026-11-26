@@ -384,16 +384,16 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
       })
     } catch (err) { console.error('Confirmation email failed:', err) }
     await fetchOrderHistory()
-    alert('✓ Order confirmed. Payment details are in your email.')
+    alert('Noted. Your order is saved and will be confirmed as soon as your payment arrives. Details are in your email.')
   }
 
-  const sendConfirmationEmail = async (orderId) => {
+  const sendConfirmationEmail = async (orderId, payByMethod) => {
     try {
       const { data: { session } } = await supabase.auth.getSession()
       const res = await fetch('/.netlify/functions/send-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` },
-        body: JSON.stringify({ type: 'order_confirmation', order_id: orderId })
+        body: JSON.stringify({ type: 'order_confirmation', order_id: orderId, ...(payByMethod ? { pay_by: payByMethod } : {}) })
       })
       if (!res.ok) console.error('Confirmation email failed:', await res.text())
     } catch (err) {
@@ -526,9 +526,13 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
           if (started) return
           // Stripe couldn't start. The order is saved; they can pay from Order History.
           setPayNotice({ kind: 'pay', orderId })
-        } else {
+        } else if (pricing.complimentary) {
           sendConfirmationEmail(orderId)
           alert('✓ Order confirmed!')
+        } else {
+          // Zelle, Venmo or cash: saved and awaiting payment; the email carries the details
+          sendConfirmationEmail(orderId, 'zelle')
+          setPayNotice({ kind: 'awaiting', orderId })
         }
         setSelectedEntrees({})
         setSelectedSalads({})
@@ -630,15 +634,19 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
   }
 
   // Orders saved with card payment that never finished: not confirmed until paid
-  const awaitingOrders = orderHistory.filter(o => o.status !== 'cancelled' && payments[o.order_id]?.status === 'unpaid' && (payments[o.order_id]?.method === 'card' || payments[o.order_id]?.method === 'bank'))
+  const awaitingOrders = orderHistory.filter(o => o.status !== 'cancelled' && payments[o.order_id]?.status === 'unpaid' && !!payments[o.order_id]?.method)
+  const PAY_HOW = import.meta.env.VITE_PAYMENT_INSTRUCTIONS || 'Zelle, Venmo or cash'
   const awaitingBanner = awaitingOrders.length > 0 && !payNotice && (
     <div style={{ background: 'var(--a-warn-bg)', border: '1px solid var(--a-warn-border)', padding: '14px 18px', marginBottom: '20px', borderRadius: '8px' }}>
       <p style={{ margin: '0 0 10px 0', color: 'var(--a-warn-ink)', fontSize: '15px', lineHeight: 1.6 }}>
-        <strong>Your order for {formatDeliveryDate(awaitingOrders[0].delivery_date)} isn’t confirmed yet.</strong> The card payment didn’t finish, so the kitchen hasn’t counted it. Pay now to confirm it, or switch to Zelle, Venmo or cash.
+        <strong>Your order for {formatDeliveryDate(awaitingOrders[0].delivery_date)} isn’t confirmed yet.</strong>{' '}
+        {payments[awaitingOrders[0].order_id]?.method === 'card'
+          ? 'The card payment didn’t finish, so the kitchen hasn’t counted it. Pay now to confirm it, or pay by Zelle, Venmo or cash instead.'
+          : `It’s confirmed as soon as your payment arrives: ${PAY_HOW}, with your name in the memo. Or pay by card now.`}
       </p>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-        <button onClick={() => startCheckout(awaitingOrders[0].order_id, 'card')} disabled={paying} style={{ padding: '8px 14px', background: 'var(--a-green)', color: 'var(--a-cream)', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: '600', fontFamily: 'inherit' }}>Pay now</button>
-        <button onClick={() => switchToZelle(awaitingOrders[0].order_id)} style={{ padding: '8px 14px', background: 'none', color: 'var(--a-muted)', border: 'none', textDecoration: 'underline', cursor: 'pointer', fontSize: '13px', fontFamily: 'inherit' }}>I’ll pay by Zelle, Venmo or cash</button>
+        <button onClick={() => startCheckout(awaitingOrders[0].order_id, 'card')} disabled={paying} style={{ padding: '8px 14px', background: 'var(--a-green)', color: 'var(--a-cream)', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: '600', fontFamily: 'inherit' }}>{payments[awaitingOrders[0].order_id]?.method === 'card' ? 'Pay now' : 'Pay by card instead'}</button>
+        {payments[awaitingOrders[0].order_id]?.method === 'card' && <button onClick={() => switchToZelle(awaitingOrders[0].order_id)} style={{ padding: '8px 14px', background: 'none', color: 'var(--a-muted)', border: 'none', textDecoration: 'underline', cursor: 'pointer', fontSize: '13px', fontFamily: 'inherit' }}>I’ll pay by Zelle, Venmo or cash</button>}
       </div>
     </div>
   )
@@ -706,6 +714,11 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
             <div style={{ background: payNotice.kind === 'paid' ? 'var(--a-good-bg)' : 'var(--a-warn-bg)', border: `1px solid ${payNotice.kind === 'paid' ? 'var(--a-border)' : 'var(--a-warn-border)'}`, padding: '16px 18px', marginBottom: '20px', borderRadius: '8px' }}>
               {payNotice.kind === 'paid' ? (
                 <p style={{ margin: 0, color: 'var(--a-green)', fontSize: '15px', lineHeight: 1.6 }}><strong>Thank you.</strong> Your payment is in and your order is confirmed. A confirmation email is on its way.</p>
+              ) : payNotice.kind === 'awaiting' ? (
+                <>
+                  <p style={{ margin: '0 0 10px 0', color: 'var(--a-warn-ink)', fontSize: '15px', lineHeight: 1.6 }}><strong>Your order is saved. One step left to confirm it:</strong> send your payment by {PAY_HOW}, with your name in the memo. We’ll confirm the order as soon as it arrives. The details are in your email too.</p>
+                  <button onClick={() => startCheckout(payNotice.orderId, 'card')} disabled={paying} style={{ padding: '8px 14px', background: 'none', color: 'var(--a-green)', border: '1px solid var(--a-green)', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: '600', fontFamily: 'inherit' }}>Pay by card instead</button>
+                </>
               ) : (
                 <>
                   <p style={{ margin: '0 0 10px 0', color: 'var(--a-warn-ink)', fontSize: '15px', lineHeight: 1.6 }}><strong>Your order is saved, but the card payment didn’t finish.</strong> Pay now to confirm it, or we can settle by Zelle, Venmo or cash.</p>
@@ -740,7 +753,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
                     : pay.status === 'paid' ? `Paid${pay.method === 'card' ? ' by card' : pay.method === 'bank' ? ' by bank transfer' : ''}`
                     : pay.status === 'processing' ? 'Bank transfer on its way'
                     : pay.status === 'free' ? 'Complimentary'
-                    : (pay.method === 'card' || pay.method === 'bank') ? 'Not confirmed until paid' : null
+                    : pay.method ? 'Not confirmed until paid' : null
                   const owed = pay && pay.status === 'unpaid' && (pay.method === 'card' || pay.method === 'bank') && order.status !== 'delivered'
                   return (
                     <div style={{ marginTop: '12px', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
@@ -830,7 +843,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' }}>
                 {[
                   ['card', 'Card', `$${pricing.basePrice + CARD_SURCHARGE}`, 'Apple Pay, Google Pay or any card'],
-                  ['zelle', 'Zelle, Venmo or cash', `$${pricing.basePrice}`, 'We confirm once it arrives']
+                  ['zelle', 'Zelle, Venmo or cash', `$${pricing.basePrice}`, 'Confirmed once your payment lands']
                 ].map(([key, label, amount, note]) => {
                   const on = payBy === key
                   return (
@@ -843,7 +856,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
                 })}
               </div>
               <p style={{ margin: '12px 0 0 0', fontSize: '12px', color: 'var(--a-muted)' }}>
-                {payBy === 'zelle' ? 'Payment details come with your confirmation email. Your order is saved right away and confirmed when the payment lands.' : 'You’ll finish the payment securely on the next screen. Your order isn’t confirmed, and the kitchen won’t cook it, until the payment goes through.'}
+                {payBy === 'zelle' ? 'Your order is saved now and confirmed as soon as your Zelle, Venmo or cash payment arrives. Payment details are on the next screen and in your email. The kitchen only cooks confirmed orders.' : 'You’ll finish the payment securely on the next screen. Your order isn’t confirmed, and the kitchen won’t cook it, until the payment goes through.'}
               </p>
             </div>
           )}
@@ -912,8 +925,8 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
             {awaitingBanner}
             {deliveryBanner}
             <div style={{ background: 'var(--a-surface)', padding: '32px', border: '1px solid var(--a-border)', marginBottom: '20px' }}>
-              <p style={{ margin: '0 0 6px 0', fontSize: '11px', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--a-gold)', fontWeight: '600' }}>Order placed</p>
-              <h2 style={{ color: 'var(--a-green)', margin: '0 0 16px 0' }}>You're all set for this week</h2>
+              <p style={{ margin: '0 0 6px 0', fontSize: '11px', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--a-gold)', fontWeight: '600' }}>{awaitingOrders.some(a => a.order_id === placedOrder.order_id) ? 'Awaiting payment' : 'Order placed'}</p>
+              <h2 style={{ color: 'var(--a-green)', margin: '0 0 16px 0' }}>{awaitingOrders.some(a => a.order_id === placedOrder.order_id) ? 'Saved, and confirmed once you pay' : "You're all set for this week"}</h2>
               {placedOrder.items.map((item, idx) => (
                 <p key={idx} style={{ margin: '6px 0', color: 'var(--a-muted)', fontSize: '14px' }}>{item.quantity}x {item.item_name}</p>
               ))}

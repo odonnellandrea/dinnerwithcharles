@@ -2,8 +2,11 @@
 
 How money moves: a customer confirms an order and picks **Card ($165)** or **Zelle, Venmo or cash
 ($160)**. Card opens Stripe Checkout; Stripe tells the site when the payment is in (a webhook), which
-marks the order paid and sends the confirmation. Zelle and cash confirm straight away with payment
-instructions in the email, and you tap Mark paid when it lands. (Bank debit through Stripe is built
+marks the order paid and sends the confirmation. Zelle and cash orders are **saved, not confirmed**:
+the customer gets an "order received" email with the payment instructions, the order sits in the
+amber "Awaiting payment" box on This Week (not counted for the kitchen, left off the packing and
+chef documents), and your **Mark paid** confirms it and sends the confirmation email. Nothing is
+confirmed until it's paid. An hourly reminder emails anyone still unpaid after an hour, once. (Bank debit through Stripe is built
 but not offered to customers; it can be switched on later by adding the tile back.)
 
 ## Netlify environment variables

@@ -23,8 +23,8 @@ export default async (req) => {
   const today = new Date().toISOString().slice(0, 10)
 
   const { data: pending, error } = await admin.from('order_payments')
-    .select('order_id, email, amount_cents, note, updated_at')
-    .eq('status', 'unpaid').in('method', ['card', 'bank']).lt('updated_at', hourAgo)
+    .select('order_id, email, amount_cents, note, updated_at, method')
+    .eq('status', 'unpaid').in('method', ['card', 'bank', 'zelle', 'cash']).lt('updated_at', hourAgo)
   if (error) return json(500, { error: error.message })
 
   const sent = [], skipped = []
@@ -33,7 +33,7 @@ export default async (req) => {
     const { data: rows } = await admin.from('Orders').select('*').eq('order_id', p.order_id)
     const live = (rows || []).filter(r => r.status !== 'cancelled')
     if (!live.length || live[0].delivery_date < today) { skipped.push(p.order_id); continue }
-    const message = paymentReminderEmail({ rows: live, siteUrl, total: (p.amount_cents || 0) / 100 })
+    const message = paymentReminderEmail({ rows: live, siteUrl, total: (p.amount_cents || 0) / 100, method: p.method, instructions: process.env.PAYMENT_INSTRUCTIONS || '' })
     const { data, error: sendError } = await resend.emails.send({ from: EMAIL_FROM, replyTo: EMAIL_REPLY_TO, to: live[0].email, subject: message.subject, html: message.html })
     await admin.rpc('log_email', { p_kind: 'payment_reminder', p_email: live[0].email, p_subject: message.subject, p_status: sendError ? 'failed' : 'sent', p_resend_id: data?.id || null, p_error: sendError ? (sendError.message || String(sendError)) : null, p_order_id: p.order_id, p_delivery_date: live[0].delivery_date }).catch?.(() => {})
     if (!sendError) {

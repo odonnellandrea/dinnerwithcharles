@@ -193,11 +193,14 @@ export default async (req) => {
     // card and bank orders are confirmed by the Stripe webhook instead). Missing row = Zelle/cash.
     let { data: payRow } = await supabase.from('order_payments').select('method, status').eq('order_id', orderId).maybeSingle()
     // "I'll pay by Zelle instead": an unfinished card order becomes a hand-settled one
-    if (payByRequest === 'zelle' && !byAdmin && payRow?.status !== 'paid' && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    // The customer says how they'll pay (zelle covers Zelle, Venmo and cash). Nothing is confirmed
+    // until it's paid, so the row starts unpaid and the admin's Mark paid (or Stripe) finishes it.
+    const method = ['zelle', 'cash', 'card'].includes(payByRequest) ? payByRequest : null
+    if (method && !byAdmin && payRow?.status !== 'paid' && payRow?.status !== 'processing' && process.env.SUPABASE_SERVICE_ROLE_KEY) {
       const admin = createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
-      await admin.from('order_payments').upsert({ order_id: orderId, email: customerEmail, status: 'unpaid', method: 'zelle', stripe_session_id: null, updated_at: new Date().toISOString() }, { onConflict: 'order_id' })
-      await supabase.from('users').update({ pay_by: 'zelle' }).eq('id', user.id)
-      payRow = { method: 'zelle', status: 'unpaid' }
+      await admin.from('order_payments').upsert({ order_id: orderId, email: customerEmail, status: 'unpaid', method, stripe_session_id: null, updated_at: new Date().toISOString() }, { onConflict: 'order_id' })
+      await supabase.from('users').update({ pay_by: method }).eq('id', user.id)
+      payRow = { method, status: 'unpaid' }
     }
     const payment = { method: payRow?.method || profile?.pay_by || null, status: payRow?.status || 'unpaid', instructions: process.env.PAYMENT_INSTRUCTIONS || '' }
     message = orderConfirmationEmail({ rows, siteUrl, messengerFee, discount, basePrice, complimentary, payment })

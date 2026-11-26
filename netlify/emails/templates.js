@@ -30,10 +30,11 @@ function paymentLine(price, payment) {
   const m = payment?.method, st = payment?.status
   if (m === 'card' && st === 'paid') return p(`Paid ${total} by card. Thank you.`)
   if (m === 'bank' && st === 'paid') return p(`Paid ${total} by bank transfer. Thank you.`)
+  if (st === 'paid') return p(`Paid ${total}${m === 'zelle' ? ' by Zelle' : m === 'cash' ? ' in cash' : ''}. Thank you, your order is confirmed.`)
   if (m === 'bank') return p(`Your bank transfer of ${total} is on its way. It usually settles within four business days, and your order is confirmed in the meantime.`)
   if (m === 'card') return p(`Your card payment of ${total} is being confirmed.`)
   const how = payment?.instructions ? escapeHtml(payment.instructions) : 'Zelle, Venmo or cash'
-  return p(`Please send ${total} by ${how}.${orderNumber(price.orderId || '') ? '' : ''} We'll confirm your order as soon as it arrives.`)
+  return p(`To confirm this order, please send ${total} by ${how}. Put your name in the memo. We'll confirm as soon as it arrives.`)
 }
 
 const money = (n) => `${Number(n) < 0 ? "−" : ""}$${Math.abs(Number(n)).toFixed(2)}`
@@ -122,10 +123,12 @@ export function orderConfirmationEmail({ rows, siteUrl, messengerFee = 0, discou
       <td align="right" style="padding:6px 0;font-size:14px;color:${MUTED};">${money(amount)}</td>
     </tr>`
 
+  // Nothing is confirmed until it's paid: an unpaid order is "received", a paid one "confirmed"
+  const awaiting = !price.complimentary && payment && payment.status !== 'paid' && payment.status !== 'processing' && payment.status !== 'free'
   const body = `
-    ${eyebrow('Order confirmed')}
-    <h1 style="margin:0 0 20px 0;font-size:28px;line-height:1.25;font-weight:600;color:${GREEN};">${greet('Thank you', name)}</h1>
-    <p style="margin:0;font-size:16px;line-height:1.7;">Your order is in. Here's what's coming your way.</p>
+    ${eyebrow(awaiting ? 'Order received' : 'Order confirmed')}
+    <h1 style="margin:0 0 20px 0;font-size:28px;line-height:1.25;font-weight:600;color:${GREEN};">${greet(awaiting ? 'We have your order' : 'Thank you', name)}</h1>
+    <p style="margin:0;font-size:16px;line-height:1.7;">${awaiting ? `It's saved for ${escapeHtml(deliveryDate)} and will be confirmed as soon as your payment arrives. The details are below.` : "Your order is in. Here's what's coming your way."}</p>
     ${orderNumber(first.order_id) ? `<p style="margin:12px 0 0 0;font-size:13px;color:${MUTED};">Order ${orderNumber(first.order_id)}</p>` : ''}
 
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:40px 0 0 0;background:${CREAM};border:1px solid ${BORDER};">
@@ -180,8 +183,8 @@ export function orderConfirmationEmail({ rows, siteUrl, messengerFee = 0, discou
     </div>`
 
   return {
-    subject: `Your Dinner with Charles order for ${deliveryDate}`,
-    html: layout({ siteUrl, preheader: `Confirmed for ${deliveryDate}. Here's everything on its way.`, body })
+    subject: awaiting ? `Your order for ${deliveryDate}: one step left to confirm it` : `Your Dinner with Charles order for ${deliveryDate}`,
+    html: layout({ siteUrl, preheader: awaiting ? `Saved for ${deliveryDate}. Confirmed as soon as your payment arrives.` : `Confirmed for ${deliveryDate}. Here's everything on its way.`, body })
   }
 }
 
@@ -323,7 +326,7 @@ export function joinRequestEmail({ request, siteUrl }) {
 // To the admin when a customer places an order. rows: the Orders rows for that order_id;
 // profile: the customer's users row (for address, phone and how they'd like to receive it).
 // To a customer whose card checkout wasn't finished: the order is saved, not confirmed
-export function paymentReminderEmail({ rows, siteUrl, total }) {
+export function paymentReminderEmail({ rows, siteUrl, total, method = 'card', instructions = '' }) {
   const first = rows[0]
   const name = firstName(first.customer_name)
   const deliveryDate = formatDeliveryDate(first.delivery_date)
@@ -331,9 +334,10 @@ export function paymentReminderEmail({ rows, siteUrl, total }) {
   const body = `
     ${eyebrow('Almost there')}
     <h1 style="margin:0 0 20px 0;font-size:28px;line-height:1.25;font-weight:600;color:${GREEN};">${greet('Your order is saved, but not yet confirmed', name)}</h1>
-    <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;">Your order for ${escapeHtml(deliveryDate)} is waiting on its card payment of <strong style="color:${GREEN};">${money(total)}</strong>. The kitchen can’t count it until the payment goes through.</p>
-    <p style="margin:0 0 28px 0;font-size:16px;line-height:1.7;">Finish paying below, or reply to this email if you’d rather pay by Zelle, Venmo or cash and we’ll confirm it by hand.</p>
-    ${button(payUrl, 'Finish payment')}
+    <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;">Your order for ${escapeHtml(deliveryDate)} is waiting on its payment of <strong style="color:${GREEN};">${money(total)}</strong>. The kitchen can’t count it until the payment arrives.</p>
+    ${method === 'card'
+      ? `<p style="margin:0 0 28px 0;font-size:16px;line-height:1.7;">Finish paying below, or reply to this email if you’d rather pay by Zelle, Venmo or cash.</p>${button(payUrl, 'Finish payment')}`
+      : `<p style="margin:0 0 28px 0;font-size:16px;line-height:1.7;">Please send it by ${instructions ? escapeHtml(instructions) : 'Zelle, Venmo or cash'}, with your name in the memo, and we’ll confirm the order as soon as it lands. Or pay by card below.</p>${button(payUrl, 'Pay by card instead')}`}
     ${orderNumber(first.order_id) ? `<p style="margin:28px 0 0 0;font-size:13px;color:${MUTED};">Order ${orderNumber(first.order_id)}</p>` : ''}`
   return {
     subject: `Your order for ${deliveryDate} isn’t confirmed yet`,

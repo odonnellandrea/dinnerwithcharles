@@ -79,7 +79,8 @@ export default function ThisWeek({ onOpenOrders }) {
       const { basePrice, complimentary } = pricingFor(profile)
       const price = priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee: messengerFeeFor(profile), discount: discounts[o.order_id] || 0, basePrice, complimentary, payBy: payments[o.order_id]?.method || null })
       const pay = complimentary ? 'free' : 'unpaid' // default; the saved row wins at render time
-      const awaiting = payments[o.order_id]?.status === 'unpaid' && (payments[o.order_id]?.method === 'card' || payments[o.order_id]?.method === 'bank')
+      // Nothing is confirmed until it's paid. Orders placed before payments were recorded (no row) count as before.
+      const awaiting = payments[o.order_id]?.status === 'unpaid' && !!payments[o.order_id]?.method && !complimentary
       return { ...o, name: profile ? displayName(profile) : (o.name && !o.name.includes('@') ? o.name : o.email), entrees: count('entree'), sides: count('salad'), addons: count('addon'), total: price.total, food: price.complimentary ? 0 : price.total - price.messengerFee, complimentary, pay, household: profile?.household === true, awaiting, phone: profile?.phone_number || profile?.delivery_phone || '',
         allergies: (profile?.allergies || '').trim(), health: (profile?.health_restrictions || '').trim(), preferences: (profile?.preference_restrictions || '').trim() }
     }).sort((a, b) => a.name.localeCompare(b.name))
@@ -122,9 +123,19 @@ export default function ThisWeek({ onOpenOrders }) {
   const paidOn = (o) => payments[o.order_id]?.paid_at
   const setPayment = async (o, status, method) => {
     const row = { order_id: o.order_id, email: o.email, status, method: method || payments[o.order_id]?.method || null, amount_cents: status === 'paid' ? Math.round(o.total * 100) : null, paid_at: status === 'paid' ? new Date().toISOString() : null, updated_at: new Date().toISOString() }
+    const wasUnpaid = (payments[o.order_id]?.status || 'unpaid') !== 'paid'
     const { error: saveError } = await supabase.from('order_payments').upsert(row, { onConflict: 'order_id' })
     if (saveError) { alert('Could not save the payment: ' + saveError.message); return }
     setPayments(prev => ({ ...prev, [o.order_id]: row }))
+    // Paying is what confirms an order, so the confirmation email goes out now (once)
+    if (status === 'paid' && wasUnpaid && o.awaiting) sendOrderConfirmation(o.order_id)
+  }
+  const sendOrderConfirmation = async (orderId) => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      const res = await fetch('/.netlify/functions/send-email', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` }, body: JSON.stringify({ type: 'order_confirmation', order_id: orderId }) })
+      if (!res.ok) { const { error } = await res.json().catch(() => ({})); alert('Marked paid, but the confirmation email failed: ' + (error || res.status)) }
+    } catch (err) { alert('Marked paid, but the confirmation email failed: ' + err.message) }
   }
   const cancelOrder = async (o) => {
     if (!window.confirm(`Cancel ${o.name}'s order? They'll be able to place a new one for this delivery date.`)) return
@@ -290,17 +301,17 @@ export default function ThisWeek({ onOpenOrders }) {
           {awaitingOrders.length > 0 && (
             <div style={{ ...card, background: 'var(--a-warn-bg)', border: '1px solid var(--a-warn-border)' }}>
               <h3 style={{ color: 'var(--a-warn-ink)', margin: '0 0 4px 0', fontSize: '16px' }}>Awaiting payment ({awaitingOrders.length})</h3>
-              <p style={{ margin: '0 0 10px 0', fontSize: '12px', color: 'var(--a-warn-ink)' }}>Card checkout wasn’t finished. Not confirmed and not counted for the kitchen until paid, confirmed by you, or switched to Zelle.</p>
+              <p style={{ margin: '0 0 10px 0', fontSize: '12px', color: 'var(--a-warn-ink)' }}>Saved but not paid. Not confirmed, and not counted for the kitchen, until the payment is in. Mark paid confirms the order and sends the confirmation email.</p>
               {awaitingOrders.map(o => (
                 <div key={o.order_id} style={{ padding: '8px 0', borderTop: '1px solid var(--a-warn-border)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}>
-                    <span style={{ fontSize: '14px', fontWeight: '600', color: 'var(--a-ink)' }}>{o.name}</span>
+                    <span style={{ fontSize: '14px', fontWeight: '600', color: 'var(--a-ink)' }}>{o.name} <span style={{ fontWeight: '500', fontSize: '12px', color: 'var(--a-warn-ink)' }}>· {methodOf(o) === 'card' ? 'card checkout not finished' : `waiting on ${methodOf(o) || 'payment'}`}</span></span>
                     <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--a-ink)' }}>${o.total.toFixed(2)}</span>
                   </div>
                   <p style={{ margin: '2px 0 6px 0', fontSize: '12px', color: 'var(--a-muted)' }}>{o.entrees} entrée{o.entrees === 1 ? '' : 's'} · {o.sides} side{o.sides === 1 ? '' : 's'}{o.addons ? ` · ${o.addons} add-on${o.addons === 1 ? '' : 's'}` : ''}</p>
                   <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
-                    {o.phone && <a href={`sms:${String(o.phone).replace(/[^\d+]/g, '')}&body=${encodeURIComponent(`Hi ${o.name.split(' ')[0]}, your Dinner with Charles order for Monday is saved but the card payment didn’t go through, so it isn’t confirmed yet. You can finish it under Order History at dinnerwithcharles.com, or let us know if you’d rather pay by Zelle, Venmo or cash.`)}`} style={{ padding: '5px 12px', background: 'var(--a-green)', color: 'var(--a-cream)', fontSize: '12px', fontWeight: '600', textDecoration: 'none' }}>Text</a>}
-                    <button onClick={() => setPayment(o, 'unpaid', 'zelle')} style={quietLink}>Confirm anyway (Zelle or cash)</button>
+                    {o.phone && <a href={`sms:${String(o.phone).replace(/[^\d+]/g, '')}&body=${encodeURIComponent(methodOf(o) === 'card' ? `Hi ${o.name.split(' ')[0]}, your Dinner with Charles order for Monday is saved but the card payment didn’t go through, so it isn’t confirmed yet. You can finish it under Order History at dinnerwithcharles.com, or let us know if you’d rather pay by Zelle, Venmo or cash.` : `Hi ${o.name.split(' ')[0]}, your Dinner with Charles order for Monday is saved and waiting on your $${o.total.toFixed(0)} payment. Once it lands we’ll confirm it. Thank you!`)}`} style={{ padding: '5px 12px', background: 'var(--a-green)', color: 'var(--a-cream)', fontSize: '12px', fontWeight: '600', textDecoration: 'none' }}>Text</a>}
+                    <button onClick={() => setPayment(o, 'paid')} style={{ padding: '5px 12px', background: 'var(--a-surface)', color: 'var(--a-green)', border: '1px solid var(--a-green)', fontSize: '12px', fontWeight: '600', cursor: 'pointer', fontFamily: 'inherit' }}>Mark paid · confirms</button>
                     <button onClick={() => cancelOrder(o)} style={{ ...quietLink, color: 'var(--a-bad-ink)' }}>Cancel order</button>
                   </div>
                 </div>
@@ -336,7 +347,7 @@ export default function ThisWeek({ onOpenOrders }) {
                     {pay === 'paid' ? pill(`Paid${methodOf(o) ? ' · ' + methodOf(o) : ''}`, 'done')
                       : pay === 'processing' ? pill('Bank transfer on its way', 'soft')
                       : pay === 'free' ? pill('Free', 'done')
-                      : pill(methodOf(o) === 'card' || methodOf(o) === 'bank' ? `Payment not finished · ${methodOf(o)}` : 'Unpaid', 'warn')}
+                      : pill(methodOf(o) ? `Awaiting payment · ${methodOf(o)}` : 'Unpaid', 'warn')}
                   </div>
                   {/* Solid buttons only for what is still to do; everything else is a quiet link */}
                   <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: '7px', alignItems: 'center' }}>

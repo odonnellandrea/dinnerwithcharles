@@ -47,7 +47,7 @@ export default function OrdersList({
     if (o.status !== 'cancelled') {
       const pay = paymentOf(o).status
       const m = { card: 'card', bank: 'bank', zelle: 'Zelle', cash: 'cash' }[paymentOf(o).method] || ''
-      out.push(pay === 'paid' ? [`Paid${m ? ' · ' + m : ''}`, 'good'] : pay === 'processing' ? ['Bank transfer on its way', 'warn'] : pay === 'free' ? ['Free', 'muted'] : [m === 'card' || m === 'bank' ? `Payment not finished · ${m}` : 'Unpaid', 'bad'])
+      out.push(pay === 'paid' ? [`Paid${m ? ' · ' + m : ''}`, 'good'] : pay === 'processing' ? ['Bank transfer on its way', 'warn'] : pay === 'free' ? ['Free', 'muted'] : [m ? `Awaiting payment · ${m}` : 'Unpaid', 'bad'])
     }
     if (isHousehold(o)) out.push(['Household', 'muted'])
     if (o.rows.some(r => (r.special_notes || '').trim())) out.push(['Kitchen note', 'muted'])

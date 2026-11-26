@@ -328,9 +328,18 @@ export default function AdminApp({ onLogout, onOrder }) {
   const setPayment = async (order, status) => {
     const total = orderTotal(order)
     const row = { order_id: order.order_id, email: order.email, status, method: payments[order.order_id]?.method || null, amount_cents: status === 'paid' ? Math.round(total.total * 100) : null, paid_at: status === 'paid' ? new Date().toISOString() : null, updated_at: new Date().toISOString() }
+    const before = payments[order.order_id]
     const { error } = await supabase.from('order_payments').upsert(row, { onConflict: 'order_id' })
     if (error) { alert('Could not save the payment: ' + (/order_payments/.test(error.message || '') ? 'run supabase/migrations/20261027_admin_tools.sql first.' : error.message)); return }
     setPayments(prev => ({ ...prev, [order.order_id]: row }))
+    // Paying is what confirms an order that was waiting on Zelle or cash: send the confirmation now
+    if (status === 'paid' && before?.status === 'unpaid' && before?.method) {
+      try {
+        const { data: { session } } = await supabase.auth.getSession()
+        const res = await fetch('/.netlify/functions/send-email', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` }, body: JSON.stringify({ type: 'order_confirmation', order_id: order.order_id }) })
+        if (!res.ok) { const body = await res.json().catch(() => ({})); alert('Marked paid, but the confirmation email failed: ' + (body.error || res.status)) }
+      } catch (err) { alert('Marked paid, but the confirmation email failed: ' + err.message) }
+    }
   }
 
   const fetchPendingCustomers = async () => {
