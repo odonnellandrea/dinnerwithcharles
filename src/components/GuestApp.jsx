@@ -41,6 +41,10 @@ const formatCloseDatetime = (iso) => {
   return `${date} at ${time}`
 }
 
+// The "Have a code?" box at checkout is hidden until referral codes are being handed out.
+// Codes entered on the join form still apply on their own.
+const CHECKOUT_CODES = false
+
 export default function GuestApp({ user, onLogout, onAdmin }) {
   const [screen, setScreen] = useState('menu')
   const [menuItems, setMenuItems] = useState([])
@@ -816,7 +820,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
 
           <div style={{ background: 'var(--a-cream)', padding: '20px', borderRadius: '8px', marginBottom: '20px', border: '1px solid var(--a-border)' }}>
             <h3 style={{ color: 'var(--a-green)', marginTop: '0', marginBottom: '16px' }}>Order Total</h3>
-            {(!pendingDiscount.hasCode || checkoutCodeNote) && (
+            {CHECKOUT_CODES && (!pendingDiscount.hasCode || checkoutCodeNote) && (
               <div style={{ margin: '0 0 16px' }}>
                 {!pendingDiscount.hasCode && (
                   <div style={{ display: 'flex', gap: '8px' }}>
