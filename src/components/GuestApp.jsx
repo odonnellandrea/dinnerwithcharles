@@ -9,7 +9,7 @@ import AwayDates from './AwayDates'
 import { formatRange, isAwayOn } from '../lib/awayDates'
 import StayInTouchPrompt from './StayInTouchPrompt'
 import { TIME_SLOTS, serializeWindows, formatWindows } from '../lib/deliveryWindows'
-import { priceOrder, EXTRA_ENTREE_PRICE, EXTRA_SALAD_PRICE, CARD_SURCHARGE, messengerFeeFor, pricingFor, TAX_LABEL } from '../lib/pricing'
+import { priceOrder, EXTRA_ENTREE_PRICE, EXTRA_SALAD_PRICE, CARD_SURCHARGE, messengerFeeFor, pricingFor, TAX_LABEL, taxRateFor } from '../lib/pricing'
 import { normalizeCode, formatCents } from '../lib/referral'
 import { downloadPdf } from '../lib/downloadPdf'
 import { fetchSheetMenu, getCachedSheetMenu } from '../lib/sheetMenu'
@@ -842,7 +842,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
           {!pricing.complimentary && (
             <div style={{ background: 'var(--a-surface)', padding: '20px', borderRadius: '8px', border: '1px solid var(--a-border)', marginBottom: '20px' }}>
               <h3 style={{ color: 'var(--a-green)', marginTop: '0', marginBottom: '4px' }}>How would you like to pay?</h3>
-              <p style={{ margin: '0 0 14px 0', fontSize: '13px', color: 'var(--a-muted)' }}>The base package is ${pricing.basePrice + CARD_SURCHARGE} by card, or ${pricing.basePrice} by Zelle or cash.</p>
+              <p style={{ margin: '0 0 14px 0', fontSize: '13px', color: 'var(--a-muted)' }}>The base package is ${pricing.basePrice + CARD_SURCHARGE} by card, or ${pricing.basePrice} by Zelle or cash{taxRateFor(deliveryDate) > 0 ? ', plus sales tax' : ''}.</p>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' }}>
                 {[
                   ['card', 'Card', `$${pricing.basePrice + CARD_SURCHARGE}`, 'Apple Pay, Google Pay or any card'],

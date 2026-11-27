@@ -120,7 +120,7 @@ export default function LandingPage({ onSignIn, onJoin }) {
           <div>
             <p className="landing-eyebrow">Your week</p>
             <div className="landing-price-card">
-              <p className="landing-price">${CARD_PRICE}</p>
+              <p className="landing-price">${CARD_PRICE}<span className="landing-price-tax"> plus tax</span></p>
               <p className="landing-price-sub">{BASE_ENTREES} entrées + {BASE_SALADS} sides, cooked and delivered</p>
               <p className="landing-price-serves">Each dish serves two to three, depending on the dish and the appetites at your table.</p>
               <ul className="landing-price-list">
