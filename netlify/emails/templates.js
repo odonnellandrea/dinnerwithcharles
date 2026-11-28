@@ -158,8 +158,8 @@ export function orderConfirmationEmail({ rows, siteUrl, messengerFee = 0, discou
 
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:40px 0 0 0;border-top:1px solid ${BORDER};">
       <tr><td colspan="2" style="padding-top:20px;"></td></tr>
-      ${priceRow('Base package (3 entrées + 2 sides)', price.basePrice)}
-      ${price.cardSurcharge > 0 ? priceRow('Card payment', price.cardSurcharge) : ''}
+      ${priceRow('Base package (3 entrées + 2 sides)', price.listPrice)}
+      ${price.cashDiscount > 0 ? priceRow('Zelle or cash', -price.cashDiscount) : ''}
       ${price.entreeUpcharge > 0 ? priceRow(`Extra entrées (${price.extraEntrees})`, price.entreeUpcharge) : ''}
       ${price.saladUpcharge > 0 ? priceRow(`Extra sides (${price.extraSalads})`, price.saladUpcharge) : ''}
       ${price.addOnsCost > 0 ? priceRow('Add-ons', price.addOnsCost) : ''}
@@ -456,7 +456,8 @@ export function orderNoticeEmail({ rows, profile = {}, messengerFee = 0, discoun
 
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:32px 0 0 0;border-top:1px solid ${BORDER};">
       <tr><td colspan="2" style="padding-top:12px;"></td></tr>
-      <tr><td style="padding:5px 0;font-size:14px;color:${MUTED};">Base package</td><td align="right" style="padding:5px 0;font-size:14px;color:${MUTED};">${money(price.basePrice)}</td></tr>
+      <tr><td style="padding:5px 0;font-size:14px;color:${MUTED};">Base package</td><td align="right" style="padding:5px 0;font-size:14px;color:${MUTED};">${money(price.listPrice)}</td></tr>
+      ${price.cashDiscount > 0 ? `<tr><td style="padding:5px 0;font-size:14px;color:${MUTED};">Zelle or cash</td><td align="right" style="padding:5px 0;font-size:14px;color:${MUTED};">${money(-price.cashDiscount)}</td></tr>` : ''}
       ${price.entreeUpcharge > 0 ? `<tr><td style="padding:5px 0;font-size:14px;color:${MUTED};">Extra entrées (${price.extraEntrees})</td><td align="right" style="padding:5px 0;font-size:14px;color:${MUTED};">${money(price.entreeUpcharge)}</td></tr>` : ''}
       ${price.saladUpcharge > 0 ? `<tr><td style="padding:5px 0;font-size:14px;color:${MUTED};">Extra sides (${price.extraSalads})</td><td align="right" style="padding:5px 0;font-size:14px;color:${MUTED};">${money(price.saladUpcharge)}</td></tr>` : ''}
       ${price.addOnsCost > 0 ? `<tr><td style="padding:5px 0;font-size:14px;color:${MUTED};">Add-ons</td><td align="right" style="padding:5px 0;font-size:14px;color:${MUTED};">${money(price.addOnsCost)}</td></tr>` : ''}

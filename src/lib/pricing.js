@@ -47,12 +47,18 @@ export function priceOrder({ entreeCount, saladCount, addOnsCost = 0, messengerF
   const entreeUpcharge = extraEntrees * EXTRA_ENTREE_PRICE
   const saladUpcharge = extraSalads * EXTRA_SALAD_PRICE
   const cardSurcharge = complimentary ? 0 : cardSurchargeFor(payBy)
+  // New York: the card price is the price shown, and cash is a discount off it. listPrice is what the
+  // customer sees as the package price; cashDiscount is what comes off it for Zelle or cash.
+  const listPrice = basePrice + CARD_SURCHARGE
+  const cashDiscount = complimentary ? 0 : CARD_SURCHARGE - cardSurcharge
   const subtotal = basePrice + cardSurcharge + entreeUpcharge + saladUpcharge + addOnsCost
   const discountTaken = Math.min(Math.max(Number(discount) || 0, 0), subtotal)
   const taxRate = complimentary ? 0 : taxRateFor(deliveryDate)
   const tax = cents((subtotal - discountTaken + messengerFee) * taxRate)
   return {
     basePrice,
+    listPrice,
+    cashDiscount,
     payBy,
     cardSurcharge,
     complimentary,

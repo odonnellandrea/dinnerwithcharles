@@ -594,13 +594,13 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
     // Code discount first, then credit, neither past what the food costs
     const codeOff = Math.min(pendingDiscount.newCents / 100, foodOnly.subtotal)
     const creditOff = Math.min(pendingDiscount.creditCents / 100, foodOnly.subtotal - codeOff)
-    const { extraEntrees, extraSalads, entreeUpcharge, saladUpcharge, cardSurcharge, tax, total: grandTotal } = priceOrder({ entreeCount: totalEntrees, saladCount: totalSalads, addOnsCost: addOnsBase + depositCost, messengerFee, discount: codeOff + creditOff, basePrice: pricing.basePrice, complimentary: pricing.complimentary, deliveryDate, payBy })
+    const { extraEntrees, extraSalads, entreeUpcharge, saladUpcharge, listPrice, cashDiscount, tax, total: grandTotal } = priceOrder({ entreeCount: totalEntrees, saladCount: totalSalads, addOnsCost: addOnsBase + depositCost, messengerFee, discount: codeOff + creditOff, basePrice: pricing.basePrice, complimentary: pricing.complimentary, deliveryDate, payBy })
 
     return (
       <div>
-        <p style={{ margin: '0 0 6px 0', fontSize: '13px', color: 'var(--a-muted)' }}>Base Package (3 entrées + 2 sides): ${pricing.basePrice.toFixed(2)}</p>
-        {cardSurcharge > 0 && (
-          <p style={{ margin: '4px 0', fontSize: '13px', color: 'var(--a-muted)' }}>Card payment: ${cardSurcharge.toFixed(2)}</p>
+        <p style={{ margin: '0 0 6px 0', fontSize: '13px', color: 'var(--a-muted)' }}>Base Package (3 entrées + 2 sides): ${listPrice.toFixed(2)}</p>
+        {cashDiscount > 0 && (
+          <p style={{ margin: '4px 0', fontSize: '13px', color: 'var(--a-green)' }}>Zelle or cash: −${cashDiscount.toFixed(2)}</p>
         )}
         {entreeUpcharge > 0 && (
           <p style={{ margin: '4px 0', fontSize: '13px', color: 'var(--a-muted)' }}>Extra Entrées ({extraEntrees}): ${entreeUpcharge.toFixed(2)} @ ${EXTRA_ENTREE_PRICE} each</p>
@@ -842,11 +842,11 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
           {!pricing.complimentary && (
             <div style={{ background: 'var(--a-surface)', padding: '20px', borderRadius: '8px', border: '1px solid var(--a-border)', marginBottom: '20px' }}>
               <h3 style={{ color: 'var(--a-green)', marginTop: '0', marginBottom: '4px' }}>How would you like to pay?</h3>
-              <p style={{ margin: '0 0 14px 0', fontSize: '13px', color: 'var(--a-muted)' }}>The base package is ${pricing.basePrice + CARD_SURCHARGE} by card, or ${pricing.basePrice} by Zelle or cash{taxRateFor(deliveryDate) > 0 ? ', plus sales tax' : ''}.</p>
+              <p style={{ margin: '0 0 14px 0', fontSize: '13px', color: 'var(--a-muted)' }}>The base package is ${pricing.basePrice + CARD_SURCHARGE}{taxRateFor(deliveryDate) > 0 ? ' plus sales tax' : ''}. Pay by Zelle or cash and ${CARD_SURCHARGE} comes off.</p>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '10px' }}>
                 {[
                   ['card', 'Card', `$${pricing.basePrice + CARD_SURCHARGE}`, 'Apple Pay, Google Pay or any card'],
-                  ['zelle', 'Zelle or cash', `$${pricing.basePrice}`, 'Confirmed once your payment lands']
+                  ['zelle', 'Zelle or cash', `$${pricing.basePrice}`, `$${CARD_SURCHARGE} off · confirmed once your payment lands`]
                 ].map(([key, label, amount, note]) => {
                   const on = payBy === key
                   return (
