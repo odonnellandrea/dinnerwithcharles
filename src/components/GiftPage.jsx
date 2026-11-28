@@ -214,7 +214,7 @@ export default function GiftPage() {
 
               <fieldset className="gift-group gift-group--important">
                 <legend>Allergies and dietary needs</legend>
-                {field('allergies', 'Allergies and dietary needs of their household', area('allergies', { rows: 4, placeholder: 'Any allergies, intolerances or foods to avoid. If there are none, please write “none”.' }), { hint: 'This matters most of all. We cook around it for every delivery.' })}
+                {field('allergies', 'Allergies and dietary needs of their household', area('allergies', { rows: 4, placeholder: 'Any allergies, intolerances or foods to avoid. If there are none, please write “none”.' }))}
               </fieldset>
 
               <fieldset className="gift-group">
