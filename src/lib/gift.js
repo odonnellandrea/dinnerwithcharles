@@ -12,6 +12,29 @@ export const GIFT_PACKAGES = [
 // First Monday a gift can start
 export const GIFT_FIRST_MONDAY = '2026-12-07'
 
+// The two ways to give: the hero shows one at a time, chosen by tab (or ?for=care|food from an ad)
+export const GIFT_OCCASIONS = [
+  {
+    key: 'care',
+    tab: 'In a season of need',
+    headline: 'Give them one less thing to worry about.',
+    body: [
+      'For new parents, growing families, and loved ones going through a busy or difficult season, give the gift of delicious meals and a little more breathing room.',
+      'We prepare the meals. You give the gift of being cared for.'
+    ]
+  },
+  {
+    key: 'food',
+    tab: 'For the love of good food',
+    headline: 'Give the gift of a very good dinner.',
+    body: [
+      'For the friend who always picks the restaurant, the parents who taught you to cook, the couple who would rather stay in. A menu that changes every week, from Japanese beef curry to rigatoni alla Norma, cooked from scratch and delivered each Monday.',
+      'We cook. They sit down to something wonderful, week after week.'
+    ]
+  }
+]
+export const giftOccasion = (key) => GIFT_OCCASIONS.find(o => o.key === key) || GIFT_OCCASIONS[0]
+
 export const giftPromoActive = (now = Date.now()) => now <= Date.parse(GIFT_PROMO_ENDS)
 export const giftSavings = (weeks, now = Date.now()) =>
   giftPromoActive(now) ? (GIFT_PACKAGES.find(p => p.weeks === Number(weeks))?.savings || 0) : 0

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { CARD_PRICE } from '../lib/pricing'
-import { GIFT_PACKAGES, GIFT_PROMO_ENDS_LABEL, giftPromoActive, giftSavings, giftPackagePrice, giftMondays, giftDateLabel, looksLikeManhattan, isValidEmail } from '../lib/gift'
+import { GIFT_OCCASIONS, giftOccasion, GIFT_PACKAGES, GIFT_PROMO_ENDS_LABEL, giftPromoActive, giftSavings, giftPackagePrice, giftMondays, giftDateLabel, looksLikeManhattan, isValidEmail } from '../lib/gift'
 import '../styles/landing.css'
 
 // dinnerwithcharles.com/gift: the holiday gift page the Instagram and Facebook ads land on.
@@ -21,6 +21,9 @@ export default function GiftPage() {
   const promo = giftPromoActive()
   const mondays = useMemo(() => giftMondays(), [])
   const [form, setForm] = useState({ ...EMPTY, firstDelivery: mondays[0] || '' })
+  // Which story the page tells: the tab, or ?for=care|food from an ad link
+  const [occasionKey, setOccasionKey] = useState(() => giftOccasion(new URLSearchParams(window.location.search).get('for')).key)
+  const occasion = giftOccasion(occasionKey)
   const [errors, setErrors] = useState({})
   const [sending, setSending] = useState(false)
   const [done, setDone] = useState(false)
@@ -61,6 +64,7 @@ export default function GiftPage() {
     const id = crypto.randomUUID()
     const row = {
       id,
+      occasion: occasionKey,
       package_weeks: Number(form.weeks),
       promo_savings: giftSavings(form.weeks),
       buyer_name: form.buyerName.trim(),
@@ -119,9 +123,13 @@ export default function GiftPage() {
       <section className="gift-hero">
         <div className="landing-wrap">
           <p className="landing-eyebrow">Gift a package</p>
-          <h1>Give them one less thing to worry about.</h1>
-          <p>For new parents, growing families, and loved ones going through a busy or difficult season, give the gift of delicious meals and a little more breathing room.</p>
-          <p>We prepare the meals. You give the gift of being cared for.</p>
+          <div className="gift-tabs" role="tablist" aria-label="Who is it for">
+            {GIFT_OCCASIONS.map(o => (
+              <button key={o.key} type="button" role="tab" aria-selected={o.key === occasionKey} className={`gift-tab${o.key === occasionKey ? ' is-active' : ''}`} onClick={() => setOccasionKey(o.key)}>{o.tab}</button>
+            ))}
+          </div>
+          <h1 key={occasion.key} className="gift-fade">{occasion.headline}</h1>
+          {occasion.body.map((line, i) => <p key={occasion.key + i} className="gift-fade">{line}</p>)}
 
           {promo && (
             <div className="gift-promo" role="note">
@@ -152,7 +160,7 @@ export default function GiftPage() {
             <form className="gift-form" onSubmit={submit} noValidate>
               <div className="gift-form-head">
                 <p className="landing-eyebrow">Request a gift</p>
-                <h2>Tell us who it’s for.</h2>
+                <h2>{occasion.key === 'food' ? 'Tell us who loves to eat.' : 'Tell us who it’s for.'}</h2>
                 <p>Share a few details and we’ll be in touch to confirm everything and arrange payment. Nothing is charged today.</p>
               </div>
 
