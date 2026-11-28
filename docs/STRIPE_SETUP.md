@@ -11,7 +11,11 @@ but not offered to customers; it can be switched on later by adding the tile bac
 
 ## Netlify environment variables
 
-Site configuration → Environment variables. Never commit these.
+Project configuration → Environment variables. Never commit these. On the free Netlify plan leave
+"Contains secret values" unticked (ticking it locks the scopes behind a paid plan); choose "All scopes"
+and "Same value for all deploy contexts". After adding or editing a variable, redeploy (Deploys →
+Trigger deploy, or push any commit to main) so the functions pick it up. `PAYMENT_INSTRUCTIONS` is
+the one customers read; it can be changed any time the same way.
 
 | Variable | Where it comes from |
 |---|---|
