@@ -6,6 +6,7 @@ import { CARD_PRICE } from './pricing.js'
 export const GIFT_PROMO_ENDS = '2026-12-05T23:59:59-05:00'
 export const GIFT_PROMO_ENDS_LABEL = 'December 5'
 export const GIFT_PACKAGES = [
+  { weeks: 2, savings: 15 },
   { weeks: 3, savings: 25 },
   { weeks: 4, savings: 40 }
 ]

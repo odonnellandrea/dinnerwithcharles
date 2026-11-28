@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { CARD_PRICE } from '../lib/pricing'
 import { GIFT_OCCASIONS, giftOccasion, GIFT_PACKAGES, GIFT_PROMO_ENDS_LABEL, giftPromoActive, giftSavings, giftPackagePrice, giftMondays, giftDateLabel, looksLikeManhattan, isValidEmail } from '../lib/gift'
@@ -24,6 +24,13 @@ export default function GiftPage() {
   // Which story the page tells: the tab, or ?for=care|food from an ad link
   const [occasionKey, setOccasionKey] = useState(() => giftOccasion(new URLSearchParams(window.location.search).get('for')).key)
   const occasion = giftOccasion(occasionKey)
+  useEffect(() => {
+    const prevTitle = document.title
+    const meta = document.querySelector('meta[name="description"]'); const prevDesc = meta?.getAttribute('content')
+    document.title = 'Gift a Package of Chef-Cooked Dinners in Manhattan | Dinner with Charles'
+    meta?.setAttribute('content', 'Give 2, 3 or 4 weeks of chef-cooked dinners, delivered every Monday anywhere in Manhattan. For new parents, busy seasons, or anyone who loves good food.')
+    return () => { document.title = prevTitle; if (prevDesc != null) meta?.setAttribute('content', prevDesc) }
+  }, [])
   const [errors, setErrors] = useState({})
   const [sending, setSending] = useState(false)
   const [done, setDone] = useState(false)
