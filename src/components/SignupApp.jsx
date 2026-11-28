@@ -352,10 +352,10 @@ export default function SignupApp({ onBack, resubmitFor, onResubmitted }) {
         <div style={{ maxWidth: '600px', textAlign: 'center', background: 'var(--a-surface)', padding: '40px', borderRadius: '12px', border: '1px solid var(--a-border)' }}>
           <img src={brandLogo()} alt="Dinner with Charles" style={{ maxWidth: '200px', height: 'auto', marginBottom: '30px' }} />
           
-          <h1 style={{ color: 'var(--a-green)', marginBottom: '16px' }}>We have your request</h1>
+          <h1 style={{ color: 'var(--a-green)', marginBottom: '16px' }}>Request Received</h1>
           
           <p style={{ fontSize: '16px', color: 'var(--a-muted)', marginBottom: '12px', lineHeight: '1.6' }}>
-            Thank you for requesting to join Dinner with Charles. Our kitchen is at capacity for now, and we're expanding soon. We review every application personally and we'll be in touch as spots open. We can't wait to cook for you.
+            Thank you for your request to join Dinner with Charles. We review every application personally and we'll be in touch once you're approved.
           </p>
           
           <p style={{ fontSize: '16px', color: 'var(--a-muted)', marginBottom: '30px', lineHeight: '1.6' }}>
@@ -382,7 +382,7 @@ export default function SignupApp({ onBack, resubmitFor, onResubmitted }) {
           {step === 1 && (
             <div style={{ marginBottom: '24px', padding: '16px', background: 'var(--a-cream)', borderRadius: '8px', border: '1px solid var(--a-border)' }}>
               <p style={{ margin: '0', color: 'var(--a-muted)', fontSize: '14px', lineHeight: '1.6' }}>
-                Our kitchen is at capacity for now, and we're expanding soon. Tell us a little about your household. We review every application personally and we'll be in touch as spots open. We can't wait to cook for you.
+                We'd love to have you join our community. After you submit your information, we'll review your request personally to make sure we're the right fit for your family's needs. You'll hear from us within a few days.
               </p>
             </div>
           )}

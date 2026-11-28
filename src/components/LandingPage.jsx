@@ -51,7 +51,6 @@ export default function LandingPage({ onSignIn, onJoin }) {
               <button className="landing-btn" onClick={onJoin}>Request to Join</button>
               <button className="landing-btn landing-btn--outline" onClick={onSignIn}>Sign In</button>
             </div>
-            <p className="landing-capacity">Our kitchen is at capacity for now, and we’re expanding soon. We review every application personally and we’ll be in touch as spots open. We can’t wait to cook for you.</p>
           </div>
           <img className="landing-hero-photo" src="/images/roast-chicken-wide.jpg" alt="Sliced roast chicken with mustard sauce, baby potatoes and carrots on a burgundy plate" />
         </div>
@@ -204,10 +203,10 @@ export default function LandingPage({ onSignIn, onJoin }) {
       <section className="landing-join">
         <div className="landing-wrap">
           <p className="landing-eyebrow">Join us</p>
-          <h2>Request to join.</h2>
+          <h2>Pull up a chair.</h2>
           <p>
-            Our kitchen is at capacity for now, and we’re expanding soon. Tell us a little about your
-            household. We review every application personally and we’ll be in touch as spots open. We can’t wait to cook for you.
+            Tell us a little about your household and we’ll be in touch to get your first week of dinners
+            on the table. We review every application personally.
           </p>
           <button className="landing-btn" onClick={onJoin}>Request to Join</button>
         </div>
