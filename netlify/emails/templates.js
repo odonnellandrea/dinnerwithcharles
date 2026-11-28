@@ -2,7 +2,7 @@ import { priceOrder, MESSENGER_FEE_RANGE, TAX_LABEL } from '../../src/lib/pricin
 import { formatWindows } from '../../src/lib/deliveryWindows.js'
 import { deliveryOptionLabel } from '../../src/lib/deliveryOptions.js'
 import { orderNumber } from '../../src/lib/orderNumber.js'
-import { giftDateLabel, giftOccasion } from '../../src/lib/gift.js'
+import { giftDateLabel } from '../../src/lib/gift.js'
 
 const GREEN = '#083525'
 const GOLD = '#D4A373'
@@ -341,7 +341,7 @@ const giftPackageLine = (r) => `${r.package_weeks}-week package${Number(r.promo_
 export function giftRequestEmail({ request: r, siteUrl }) {
   const rows = giftRows([
     ['Package', giftPackageLine(r)],
-    ['Occasion', giftOccasion(r.occasion).tab],
+    ['Occasion', r.occasion],
     ['First delivery', giftDateLabel(r.first_delivery)],
     ['From', `${r.buyer_name} · ${r.buyer_email} · ${r.buyer_phone}`],
     ['For', `${r.recipient_name} · ${r.recipient_phone}`],
@@ -349,7 +349,8 @@ export function giftRequestEmail({ request: r, siteUrl }) {
     ['Building', r.recipient_building_notes],
     ['Allergies and dietary needs', r.allergies],
     ['Gift card note', r.gift_note],
-    ['Anything else', r.anything_else]
+    ['Anything else', r.anything_else],
+    ['Came from', [r.utm_source, r.utm_medium, r.utm_campaign, r.utm_content].filter(Boolean).join(' · ')]
   ])
   const body = `
     ${eyebrow('Gift request')}

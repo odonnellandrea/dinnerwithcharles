@@ -13,28 +13,28 @@ export const GIFT_PACKAGES = [
 // First Monday a gift can start
 export const GIFT_FIRST_MONDAY = '2026-12-07'
 
-// The two ways to give: the hero shows one at a time, chosen by tab (or ?for=care|food from an ad)
-export const GIFT_OCCASIONS = [
-  {
-    key: 'care',
-    tab: 'In a season of need',
-    headline: 'Give them one less thing to worry about.',
-    body: [
-      'For new parents, growing families, and loved ones going through a busy or difficult season, give the gift of delicious meals and a little more breathing room.',
-      'We prepare the meals. You give the gift of being cared for.'
-    ]
-  },
-  {
-    key: 'food',
-    tab: 'For the love of good food',
-    headline: 'Give the gift of a very good dinner.',
-    body: [
-      'For the friend who always picks the restaurant, the parents who taught you to cook, the couple who would rather stay in. A menu that changes every week, from a 25-ingredient Japanese beef curry to slow-roasted chicken with olives and dates, cooked from scratch and delivered each Monday.',
-      'We cook. They sit down to something wonderful, week after week.'
-    ]
-  }
-]
-export const giftOccasion = (key) => GIFT_OCCASIONS.find(o => o.key === key) || GIFT_OCCASIONS[0]
+// The page copy (used as written in the brief)
+export const GIFT_COPY = {
+  headline: 'Give them one less thing to worry about.',
+  body: [
+    'For new parents, growing families, loved ones going through a busy or difficult season, or just because, give the gift of delicious meals and a little more breathing room.',
+    'We prepare the meals. You give the gift of being cared for.'
+  ]
+}
+// Optional "what's the occasion" on the form
+export const GIFT_OCCASIONS = ['New baby', 'Expecting', 'A busy season', 'A difficult time', 'Just because', 'Other']
+
+// Which ad brought them: utm_* from the ad link, kept for the visit so a detour to the home page
+// and back doesn't lose it, and saved with the request
+export const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content']
+export function readUtm(search = window.location.search) {
+  const params = new URLSearchParams(search)
+  const fromUrl = Object.fromEntries(UTM_KEYS.filter(k => params.get(k)).map(k => [k, params.get(k).slice(0, 200)]))
+  try {
+    if (Object.keys(fromUrl).length) { sessionStorage.setItem('dwc_utm', JSON.stringify(fromUrl)); return fromUrl }
+    return JSON.parse(sessionStorage.getItem('dwc_utm') || '{}')
+  } catch { return fromUrl }
+}
 
 export const giftPromoActive = (now = Date.now()) => now <= Date.parse(GIFT_PROMO_ENDS)
 export const giftSavings = (weeks, now = Date.now()) =>

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { CARD_PRICE } from '../lib/pricing'
-import { GIFT_OCCASIONS, giftOccasion, GIFT_PACKAGES, GIFT_PROMO_ENDS_LABEL, giftPromoActive, giftSavings, giftPackagePrice, giftMondays, giftDateLabel, looksLikeManhattan, isValidEmail } from '../lib/gift'
+import { GIFT_COPY, GIFT_OCCASIONS, readUtm, GIFT_PACKAGES, GIFT_PROMO_ENDS_LABEL, giftPromoActive, giftSavings, giftPackagePrice, giftMondays, giftDateLabel, looksLikeManhattan, isValidEmail } from '../lib/gift'
 import '../styles/landing.css'
 
 // dinnerwithcharles.com/gift: the holiday gift page the Instagram and Facebook ads land on.
@@ -11,7 +11,7 @@ import '../styles/landing.css'
 const EMPTY = {
   weeks: 3,
   buyerName: '', buyerEmail: '', buyerPhone: '',
-  recipientName: '', address: '', apartment: '', buildingNotes: '', recipientPhone: '',
+  recipientName: '', address: '', apartment: '', buildingNotes: '', recipientPhone: '', occasion: '',
   allergies: '', firstDelivery: '', giftNote: '', anythingElse: ''
 }
 
@@ -21,9 +21,8 @@ export default function GiftPage() {
   const promo = giftPromoActive()
   const mondays = useMemo(() => giftMondays(), [])
   const [form, setForm] = useState({ ...EMPTY, firstDelivery: mondays[0] || '' })
-  // Which story the page tells: the tab, or ?for=care|food from an ad link
-  const [occasionKey, setOccasionKey] = useState(() => giftOccasion(new URLSearchParams(window.location.search).get('for')).key)
-  const occasion = giftOccasion(occasionKey)
+  // Which ad they came from (utm_* on the link), saved with the request
+  const [utm] = useState(() => readUtm())
   useEffect(() => {
     const prevTitle = document.title
     const meta = document.querySelector('meta[name="description"]'); const prevDesc = meta?.getAttribute('content')
@@ -71,7 +70,11 @@ export default function GiftPage() {
     const id = crypto.randomUUID()
     const row = {
       id,
-      occasion: occasionKey,
+      occasion: form.occasion || null,
+      utm_source: utm.utm_source || null,
+      utm_medium: utm.utm_medium || null,
+      utm_campaign: utm.utm_campaign || null,
+      utm_content: utm.utm_content || null,
       package_weeks: Number(form.weeks),
       promo_savings: giftSavings(form.weeks),
       buyer_name: form.buyerName.trim(),
@@ -130,13 +133,8 @@ export default function GiftPage() {
       <section className="gift-hero">
         <div className="landing-wrap">
           <p className="landing-eyebrow">Gift a package</p>
-          <div className="gift-tabs" role="tablist" aria-label="Who is it for">
-            {GIFT_OCCASIONS.map(o => (
-              <button key={o.key} type="button" role="tab" aria-selected={o.key === occasionKey} className={`gift-tab${o.key === occasionKey ? ' is-active' : ''}`} onClick={() => setOccasionKey(o.key)}>{o.tab}</button>
-            ))}
-          </div>
-          <h1 key={occasion.key} className="gift-fade">{occasion.headline}</h1>
-          {occasion.body.map((line, i) => <p key={occasion.key + i} className="gift-fade">{line}</p>)}
+          <h1>{GIFT_COPY.headline}</h1>
+          {GIFT_COPY.body.map((line, i) => <p key={i}>{line}</p>)}
 
           {promo && (
             <div className="gift-promo" role="note">
@@ -167,7 +165,7 @@ export default function GiftPage() {
             <form className="gift-form" onSubmit={submit} noValidate>
               <div className="gift-form-head">
                 <p className="landing-eyebrow">Request a gift</p>
-                <h2>{occasion.key === 'food' ? 'Tell us who loves to eat.' : 'Tell us who it’s for.'}</h2>
+                <h2>Tell us who it’s for.</h2>
                 <p>Share a few details and we’ll be in touch to confirm everything and arrange payment. Nothing is charged today.</p>
               </div>
 
@@ -206,6 +204,12 @@ export default function GiftPage() {
                 {field('apartment', 'Apartment or floor', text('apartment'), { optional: true })}
                 {field('buildingNotes', 'Doorman or building notes', area('buildingNotes', { rows: 2, placeholder: 'Doorman building, leave with front desk, buzzer code…' }), { optional: true })}
                 {field('recipientPhone', 'Their phone', text('recipientPhone', { type: 'tel', inputMode: 'tel' }), { hint: 'So our courier can reach them on delivery day.' })}
+                {field('occasion', 'The occasion', (
+                  <select id="gift-occasion" value={form.occasion} onChange={set('occasion')}>
+                    <option value="">Choose one, if you like</option>
+                    {GIFT_OCCASIONS.map(o => <option key={o} value={o}>{o}</option>)}
+                  </select>
+                ), { optional: true })}
               </fieldset>
 
               <fieldset className="gift-group gift-group--important">

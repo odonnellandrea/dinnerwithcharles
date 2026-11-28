@@ -1,6 +1,6 @@
 import React from 'react'
 import { CARD_PRICE, BASE_ENTREES, BASE_SALADS, EXTRA_ENTREE_PRICE, EXTRA_SALAD_PRICE, MESSENGER_FEE_RANGE } from '../lib/pricing'
-import { GIFT_PACKAGES, GIFT_PROMO_ENDS_LABEL, giftPromoActive } from '../lib/gift'
+import { GIFT_COPY, GIFT_PACKAGES, GIFT_PROMO_ENDS_LABEL, giftPromoActive } from '../lib/gift'
 import '../styles/landing.css'
 
 const INSTAGRAM_URL = 'https://www.instagram.com/dinnerwithcharles/'
@@ -185,9 +185,8 @@ export default function LandingPage({ onSignIn, onJoin }) {
         <div className="landing-wrap">
           <div>
             <p className="landing-eyebrow">Gift a package</p>
-            <h2>Give them one less thing to worry about.</h2>
-            <p>For new parents, growing families, and loved ones going through a busy or difficult season, give the gift of delicious meals and a little more breathing room.</p>
-            <p>We prepare the meals. You give the gift of being cared for.</p>
+            <h2>{GIFT_COPY.headline}</h2>
+            {GIFT_COPY.body.map((line, i) => <p key={i}>{line}</p>)}
             <a className="landing-btn" href="/gift">Gift a package</a>
           </div>
           {giftPromoActive() && (

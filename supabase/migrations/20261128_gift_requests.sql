@@ -7,7 +7,7 @@ create table if not exists public.gift_requests (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
   status text not null default 'new' check (status in ('new', 'contacted', 'confirmed', 'declined')),
-  occasion text not null default 'care' check (occasion in ('care', 'food')),  -- which tab they were on: a season of need, or the love of good food
+  occasion text,                                        -- optional: New baby, Expecting, A busy season, A difficult time, Just because, Other
   package_weeks integer not null check (package_weeks in (2, 3, 4)),
   promo_savings numeric(8,2) not null default 0,       -- the holiday savings in force when they asked (0 after the offer ends)
   buyer_name text not null,
@@ -23,7 +23,12 @@ create table if not exists public.gift_requests (
   gift_note text,                                       -- for the gift card
   anything_else text,
   admin_note text,
-  admin_notified_at timestamptz
+  admin_notified_at timestamptz,
+  -- which ad brought them (utm_* on the link), for the A/B test
+  utm_source text,
+  utm_medium text,
+  utm_campaign text,
+  utm_content text
 );
 create index if not exists gift_requests_created on public.gift_requests (created_at desc);
 

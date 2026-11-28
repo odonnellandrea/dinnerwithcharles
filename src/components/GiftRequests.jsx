@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { giftDateLabel, giftOccasion } from '../lib/gift'
+import { giftDateLabel } from '../lib/gift'
 
 // Admin: gift requests from /gift, newest first, with a status to move each one along.
 const STATUSES = [['new', 'New'], ['contacted', 'Contacted'], ['confirmed', 'Confirmed'], ['declined', 'Declined']]
@@ -56,7 +56,7 @@ export default function GiftRequests({ requests, loading, error, onChanged }) {
               <div>
                 <p style={{ margin: 0, fontSize: '16px', fontWeight: '600', color: 'var(--a-ink)' }}>{r.recipient_name} <span style={{ fontWeight: '400', color: 'var(--a-muted)' }}>· a gift from {r.buyer_name}</span></p>
                 <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: 'var(--a-muted)' }}>
-                  {giftOccasion(r.occasion).tab} · {r.package_weeks}-week package{Number(r.promo_savings) > 0 ? ` · holiday savings ${money(r.promo_savings)}` : ''} · first delivery {giftDateLabel(r.first_delivery)} · asked {new Date(r.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                  {r.occasion ? `${r.occasion} · ` : ''}{r.package_weeks}-week package{Number(r.promo_savings) > 0 ? ` · holiday savings ${money(r.promo_savings)}` : ''} · first delivery {giftDateLabel(r.first_delivery)} · asked {new Date(r.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                 </p>
               </div>
               <select value={r.status} onChange={e => setStatus(r, e.target.value)} style={{ padding: '7px 10px', border: '1px solid var(--a-border)', background: open ? 'var(--a-warn-bg)' : 'var(--a-surface)', color: 'var(--a-ink)', fontSize: '13px', fontFamily: 'inherit' }}>
@@ -82,6 +82,7 @@ export default function GiftRequests({ requests, loading, error, onChanged }) {
             <div style={{ marginTop: '12px', padding: '10px 12px', background: 'var(--a-warn-bg)', border: '1px solid var(--a-warn-border)' }}>
               <p style={{ margin: 0, fontSize: '14px', color: 'var(--a-warn-ink)', lineHeight: 1.5 }}><strong>Allergies and dietary needs:</strong> {r.allergies || 'none given'}</p>
             </div>
+            {(r.utm_source || r.utm_campaign || r.utm_content) && <p style={{ margin: '10px 0 0 0', fontSize: '12px', color: 'var(--a-muted)' }}>Came from: {[r.utm_source, r.utm_medium, r.utm_campaign, r.utm_content].filter(Boolean).join(' · ')}</p>}
             {r.gift_note && <p style={{ margin: '12px 0 0 0', fontSize: '14px', color: 'var(--a-ink)', lineHeight: 1.6 }}><span style={{ color: 'var(--a-muted)' }}>Gift card note:</span> <em>“{r.gift_note}”</em></p>}
             {r.anything_else && <p style={{ margin: '8px 0 0 0', fontSize: '14px', color: 'var(--a-ink)', lineHeight: 1.6 }}><span style={{ color: 'var(--a-muted)' }}>Anything else:</span> {r.anything_else}</p>}
 
