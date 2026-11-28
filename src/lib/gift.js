@@ -29,7 +29,7 @@ export const GIFT_OCCASIONS = [
     tab: 'For the love of good food',
     headline: 'Give the gift of a very good dinner.',
     body: [
-      'For the friend who always picks the restaurant, the parents who taught you to cook, the couple who would rather stay in. A menu that changes every week, from Japanese beef curry to slow-roasted chicken with olives and dates, cooked from scratch and delivered each Monday.',
+      'For the friend who always picks the restaurant, the parents who taught you to cook, the couple who would rather stay in. A menu that changes every week, from a 25-ingredient Japanese beef curry to slow-roasted chicken with olives and dates, cooked from scratch and delivered each Monday.',
       'We cook. They sit down to something wonderful, week after week.'
     ]
   }
