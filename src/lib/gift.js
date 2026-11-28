@@ -17,7 +17,7 @@ export const GIFT_FIRST_MONDAY = '2026-12-07'
 export const GIFT_COPY = {
   headline: 'Give them one less thing to worry about.',
   body: [
-    'For new parents, growing families, loved ones going through a busy or difficult season, or just because, give the gift of delicious meals and a little more breathing room.',
+    'Just because, or for new parents, growing families, and loved ones going through a busy or difficult season: give the gift of delicious meals and a little more breathing room.',
     'We prepare the meals. You give the gift of being cared for.'
   ]
 }
