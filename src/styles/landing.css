@@ -93,6 +93,7 @@
   font-family: inherit;
 }
 .landing-header .landing-btn { padding: 10px 20px; font-size: 13px; }
+a.landing-link { text-decoration: none; white-space: nowrap; }
 
 /* Hero */
 .landing-hero .landing-wrap {
@@ -334,4 +335,106 @@
   .landing-btn--outline { background: transparent; border-color: var(--fg); color: var(--fg); }
   .landing-btn--outline:hover { background: var(--fg); color: #083525; }
   .landing-header .landing-btn { background: var(--gold); border-color: var(--gold); color: #083525; }
+}
+
+/* ---------------------------------------------------------------- Gift page (/gift) */
+.gift-hero { background: #fff; border-bottom: 1px solid var(--border); }
+.gift-hero .landing-wrap { max-width: 760px; padding-top: 80px; padding-bottom: 72px; }
+.gift-hero h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1.1; margin-bottom: 28px; }
+.gift-hero p { font-size: 18px; line-height: 1.7; color: var(--muted); margin: 0 0 18px 0; max-width: 600px; }
+.gift-hero p.gift-delivery-line { margin: 28px 0 0 0; color: var(--green); font-size: 15px; font-style: italic; }
+
+.gift-promo { margin: 40px 0 0 0; border: 1px solid var(--gold); background: var(--cream); padding: 28px 32px; max-width: 460px; }
+.gift-promo p.gift-promo-eyebrow { margin: 0 0 16px 0; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--gold); font-weight: 600; }
+.gift-promo ul { list-style: none; margin: 0; padding: 0; }
+.gift-promo li { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--border); font-size: 17px; color: var(--green); font-weight: 600; }
+.gift-promo li span:last-child { color: var(--ink); font-weight: 500; }
+.gift-promo p.gift-promo-ends { margin: 16px 0 0 0; font-size: 14px; color: var(--muted); font-style: italic; }
+
+.gift-form-section { padding: 72px 0 104px; }
+.gift-form-section .landing-wrap { max-width: 760px; }
+.gift-form-head { margin-bottom: 40px; }
+.gift-form-head h2 { font-size: clamp(26px, 3.5vw, 36px); line-height: 1.2; margin-bottom: 14px; }
+.gift-form-head p:not(.landing-eyebrow) { margin: 0; font-size: 16px; line-height: 1.7; color: var(--muted); }
+
+.gift-group { border: 1px solid var(--border); background: #fff; padding: 28px 28px 8px; margin: 0 0 20px 0; min-width: 0; }
+.gift-group legend { padding: 0 10px; margin-left: -10px; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--gold); font-weight: 600; }
+.gift-group--important { border-color: var(--green); border-width: 1.5px; }
+.gift-group--important legend { color: var(--green); }
+
+.gift-field { margin: 0 0 22px 0; }
+.gift-field label { display: block; font-size: 14px; font-weight: 600; color: var(--green); margin-bottom: 8px; letter-spacing: 0.01em; }
+.gift-required { color: var(--gold); }
+.gift-optional { color: var(--muted); font-weight: 500; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; margin-left: 6px; }
+.gift p.gift-hint { margin: 0 0 10px 0; font-size: 13px; line-height: 1.6; color: var(--muted); max-width: none; }
+.gift-field input, .gift-field textarea, .gift-field select {
+  display: block; width: 100%; box-sizing: border-box;
+  padding: 14px 16px; font-size: 16px; font-family: inherit; color: var(--ink);
+  background: var(--cream); border: 1px solid var(--border); border-radius: 0; -webkit-appearance: none; appearance: none;
+}
+.gift-field select { background-image: linear-gradient(45deg, transparent 50%, var(--green) 50%), linear-gradient(135deg, var(--green) 50%, transparent 50%); background-position: calc(100% - 22px) 50%, calc(100% - 16px) 50%; background-size: 6px 6px; background-repeat: no-repeat; padding-right: 44px; }
+.gift-field textarea { resize: vertical; line-height: 1.5; }
+.gift-field input:focus, .gift-field textarea:focus, .gift-field select:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 1px var(--green); }
+.gift-field.has-error input, .gift-field.has-error textarea, .gift-field.has-error select { border-color: #a23b2a; }
+.gift p.gift-error { margin: 8px 0 0 0; font-size: 13px; line-height: 1.6; color: #a23b2a; max-width: none; }
+.gift p.gift-error--big { margin: 0 0 20px 0; font-size: 15px; padding: 14px 16px; border: 1px solid #a23b2a; background: #fff; }
+
+.gift-packages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.gift-package { text-align: left; padding: 20px; border: 1px solid var(--border); background: var(--cream); cursor: pointer; font-family: inherit; color: var(--ink); display: flex; flex-direction: column; gap: 6px; border-radius: 0; }
+.gift-package.is-active { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); background: #fff; }
+.gift-package-name { font-size: 18px; font-weight: 700; color: var(--green); }
+.gift-package-desc { font-size: 13px; line-height: 1.5; color: var(--muted); }
+.gift-package-price { margin-top: 6px; font-size: 16px; font-weight: 600; color: var(--green); }
+.gift-package-price s { color: var(--muted); font-weight: 400; margin-right: 6px; }
+.gift-package-price em { display: inline-block; margin-left: 10px; font-style: normal; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); font-weight: 600; }
+
+.gift-submit { margin-top: 32px; }
+.gift-submit .landing-btn { width: 100%; text-align: center; padding: 18px 32px; }
+.gift-submit p.gift-hint { margin: 16px 0 0 0; text-align: center; }
+
+.gift-thanks { background: #fff; border: 1px solid var(--border); border-top: 4px solid var(--green); padding: 56px 40px; text-align: center; }
+.gift-thanks h2 { font-size: clamp(30px, 4vw, 44px); line-height: 1.15; margin-bottom: 16px; }
+.gift-thanks p { font-size: 18px; line-height: 1.7; color: var(--ink); margin: 0 auto 12px; max-width: 520px; }
+.gift-thanks p.gift-thanks-sub { font-size: 15px; color: var(--muted); margin-bottom: 32px; }
+.gift-thanks a:not(.landing-btn) { color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
+
+/* The home page block that points to the gift page */
+.landing-gift { background: var(--green); color: var(--cream); }
+.landing-gift .landing-wrap { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 64px; align-items: center; padding-top: 88px; padding-bottom: 88px; }
+.landing-gift h2 { color: var(--cream); font-size: clamp(28px, 3.5vw, 40px); line-height: 1.15; margin-bottom: 20px; }
+.landing-gift p:not(.landing-eyebrow) { color: rgba(250,248,243,0.82); font-size: 17px; line-height: 1.7; margin: 0 0 16px 0; max-width: 560px; }
+.landing-gift .landing-btn { background: var(--gold); border-color: var(--gold); color: var(--green); margin-top: 16px; }
+.landing-gift .landing-btn:hover { background: var(--cream); border-color: var(--cream); }
+.landing-gift-card { border: 1px solid var(--gold); padding: 32px; }
+.landing-gift-card p.landing-eyebrow { margin-bottom: 14px; }
+.landing-gift-card ul { list-style: none; margin: 0; padding: 0; }
+.landing-gift-card li { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid rgba(250,248,243,0.18); font-size: 16px; color: var(--cream); font-weight: 600; }
+.landing-gift-card li span:last-child { color: var(--gold); }
+.landing-gift-card p.landing-gift-ends { margin: 14px 0 0 0; font-size: 14px; color: rgba(250,248,243,0.7); font-style: italic; }
+
+@media (max-width: 900px) {
+  .landing-gift .landing-wrap { grid-template-columns: minmax(0, 1fr); gap: 36px; padding-top: 64px; padding-bottom: 64px; }
+}
+@media (max-width: 560px) {
+  .gift-hero .landing-wrap { padding-top: 48px; padding-bottom: 48px; }
+  .gift-promo { padding: 22px 20px; }
+  .gift-form-section { padding: 48px 0 72px; }
+  .gift-group { padding: 22px 18px 4px; }
+  .gift-packages { grid-template-columns: minmax(0, 1fr); }
+  .gift-thanks { padding: 40px 22px; }
+  .landing-header-actions .landing-link { font-size: 13px; }
+}
+
+@media (prefers-color-scheme: dark) {
+  .gift-hero, .gift-group, .gift-thanks, .gift-package.is-active, .gift p.gift-error--big { background: var(--surface); }
+  .gift-promo, .gift-field input, .gift-field textarea, .gift-field select, .gift-package { background: var(--bg); color: var(--fg); }
+  .gift-hero p.gift-delivery-line, .gift-promo li, .gift-field label, .gift-package-name, .gift-package-price, .gift-group--important legend { color: var(--fg); }
+  .gift-promo li span:last-child, .gift-thanks p { color: var(--fg); }
+  .gift-field select { background-image: linear-gradient(45deg, transparent 50%, var(--fg) 50%), linear-gradient(135deg, var(--fg) 50%, transparent 50%); }
+  .gift-group--important { border-color: var(--gold); }
+  .gift-package.is-active { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+  .gift-field input:focus, .gift-field textarea:focus, .gift-field select:focus { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+  .gift p.gift-error { color: #f0a090; }
+  .gift-field.has-error input, .gift-field.has-error textarea, .gift-field.has-error select { border-color: #f0a090; }
+  .landing-gift { background: var(--bar); }
 }

@@ -1,5 +1,6 @@
 import React from 'react'
 import { CARD_PRICE, BASE_ENTREES, BASE_SALADS, EXTRA_ENTREE_PRICE, EXTRA_SALAD_PRICE, MESSENGER_FEE_RANGE } from '../lib/pricing'
+import { GIFT_PACKAGES, GIFT_PROMO_ENDS_LABEL, giftPromoActive } from '../lib/gift'
 import '../styles/landing.css'
 
 const INSTAGRAM_URL = 'https://www.instagram.com/dinnerwithcharles/'
@@ -30,6 +31,7 @@ export default function LandingPage({ onSignIn, onJoin }) {
         <div className="landing-wrap">
           <a href="/" className="landing-logo" aria-label="Dinner with Charles home"><img src="/Gold Horizontal Logo.png" alt="Dinner with Charles" /></a>
           <div className="landing-header-actions">
+            <a className="landing-link" href="/gift">Gift a package</a>
             <button className="landing-link" onClick={onSignIn}>Sign In</button>
             <button className="landing-btn" onClick={onJoin}>Join the Waitlist</button>
           </div>
@@ -176,6 +178,27 @@ export default function LandingPage({ onSignIn, onJoin }) {
               <a className="landing-link" href="https://instagram.com/dinnerwithcharles" target="_blank" rel="noreferrer">or message us on Instagram</a>
             </div>
           </div>
+        </div>
+      </section>
+
+      <section className="landing-gift">
+        <div className="landing-wrap">
+          <div>
+            <p className="landing-eyebrow">Gift a package</p>
+            <h2>Give them one less thing to worry about.</h2>
+            <p>For new parents, growing families, and loved ones going through a busy or difficult season, give the gift of delicious meals and a little more breathing room.</p>
+            <p>We prepare the meals. You give the gift of being cared for.</p>
+            <a className="landing-btn" href="/gift">Gift a package</a>
+          </div>
+          {giftPromoActive() && (
+            <div className="landing-gift-card">
+              <p className="landing-eyebrow">Holiday promotion</p>
+              <ul>
+                {GIFT_PACKAGES.map(p => <li key={p.weeks}><span>{p.weeks}-week package</span><span>save ${p.savings}</span></li>)}
+              </ul>
+              <p className="landing-gift-ends">Offer ends {GIFT_PROMO_ENDS_LABEL}</p>
+            </div>
+          )}
         </div>
       </section>
 

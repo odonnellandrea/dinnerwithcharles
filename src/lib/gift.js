@@ -1,0 +1,45 @@
+// The gift page (/gift): holiday promotion dates, packages and the small rules the form needs.
+// Shared by the page, the home page block, the admin list and the emails.
+import { CARD_PRICE } from './pricing.js'
+
+// The offer ends at 11:59 PM Eastern on December 5, 2026. After that the page stays up without it.
+export const GIFT_PROMO_ENDS = '2026-12-05T23:59:59-05:00'
+export const GIFT_PROMO_ENDS_LABEL = 'December 5'
+export const GIFT_PACKAGES = [
+  { weeks: 3, savings: 25 },
+  { weeks: 4, savings: 40 }
+]
+// First Monday a gift can start
+export const GIFT_FIRST_MONDAY = '2026-12-07'
+
+export const giftPromoActive = (now = Date.now()) => now <= Date.parse(GIFT_PROMO_ENDS)
+export const giftSavings = (weeks, now = Date.now()) =>
+  giftPromoActive(now) ? (GIFT_PACKAGES.find(p => p.weeks === Number(weeks))?.savings || 0) : 0
+export const giftPackagePrice = (weeks) => Number(weeks) * CARD_PRICE
+
+// Mondays a gift can start on: from the first Monday of the promotion, skipping any already past
+export function giftMondays(count = 12, today = new Date()) {
+  const out = []
+  const todayYmd = ymd(today)
+  const d = new Date(GIFT_FIRST_MONDAY + 'T12:00:00')
+  while (out.length < count) {
+    const s = ymd(d)
+    if (s > todayYmd) out.push(s)
+    d.setDate(d.getDate() + 7)
+  }
+  return out
+}
+
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+// 'Monday, December 7' from '2026-12-07', without a timezone shifting the day
+export function giftDateLabel(value) {
+  if (!value) return ''
+  const [y, m, d] = String(value).slice(0, 10).split('-').map(Number)
+  return new Date(y, m - 1, d, 12).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+}
+
+// A Manhattan address: a 100xx–102xx ZIP, or the word itself
+export const looksLikeManhattan = (address) => /\b10[0-2]\d\d\b/.test(address || '') || /manhattan/i.test(address || '')
+
+export const isValidEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim())

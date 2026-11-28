@@ -13,6 +13,7 @@ import MessengerFeeEditor from './MessengerFeeEditor'
 import CustomerPricing from './CustomerPricing'
 import Customers from './Customers'
 import OrdersList from './OrdersList'
+import GiftRequests from './GiftRequests'
 import { priceOrder, messengerFeeFor, pricingFor } from '../lib/pricing'
 import { deliveryOptionLabel } from '../lib/deliveryOptions'
 import { orderNumber } from '../lib/orderNumber'
@@ -66,6 +67,19 @@ export default function AdminApp({ onLogout, onOrder }) {
   const [waitingCount, setWaitingCount] = useState(0) // requests to join waiting for approval
 
   // Badge on the Approvals tab, refreshed whenever the admin changes tabs
+  // Gift requests from /gift
+  const [giftRequests, setGiftRequests] = useState([])
+  const [giftsLoading, setGiftsLoading] = useState(true)
+  const [giftsError, setGiftsError] = useState('')
+  const fetchGifts = async () => {
+    const { data, error } = await supabase.from('gift_requests').select('*').order('created_at', { ascending: false })
+    if (error) setGiftsError(/gift_requests/.test(error.message || '') ? 'Run supabase/migrations/20261128_gift_requests.sql first.' : error.message)
+    else { setGiftsError(''); setGiftRequests(data || []) }
+    setGiftsLoading(false)
+  }
+  useEffect(() => { fetchGifts() }, [])
+  const newGiftCount = giftRequests.filter(r => r.status === 'new').length
+
   useEffect(() => {
     supabase.from('users').select('id', { count: 'exact', head: true }).eq('approval_status', 'pending')
       .then(({ count }) => setWaitingCount(count || 0))
@@ -592,7 +606,8 @@ export default function AdminApp({ onLogout, onOrder }) {
             ['orders', 'Orders'],
             ['notifications', 'Notifications'],
             ['codes', 'Codes'],
-            ['documents', 'Documents']
+            ['documents', 'Documents'],
+            ['gifts', 'Gifts']
           ].map(([key, label]) => (
             <button
               key={key}
@@ -600,6 +615,9 @@ export default function AdminApp({ onLogout, onOrder }) {
               className={`admin-tab${screen === key ? ' is-active' : ''}`}
             >
               {label}
+              {key === 'gifts' && newGiftCount > 0 && (
+                <span style={{ marginLeft: '8px', background: 'var(--a-bad-ink)', color: 'var(--a-surface)', borderRadius: '10px', padding: '1px 7px', fontSize: '11px', fontWeight: '700' }}>{newGiftCount}</span>
+              )}
               {key === 'approvals' && waitingCount > 0 && (
                 <span style={{ marginLeft: '8px', background: 'var(--a-bad-ink)', color: 'var(--a-surface)', borderRadius: '10px', padding: '1px 7px', fontSize: '11px', fontWeight: '700' }}>{waitingCount}</span>
               )}
@@ -868,6 +886,10 @@ export default function AdminApp({ onLogout, onOrder }) {
             </div>
 
           </div>
+        )}
+
+        {screen === 'gifts' && (
+          <GiftRequests requests={giftRequests} loading={giftsLoading} error={giftsError} onChanged={fetchGifts} />
         )}
 
         {screen === 'orders' && (

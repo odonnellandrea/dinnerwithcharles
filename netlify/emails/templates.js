@@ -2,6 +2,7 @@ import { priceOrder, MESSENGER_FEE_RANGE, TAX_LABEL } from '../../src/lib/pricin
 import { formatWindows } from '../../src/lib/deliveryWindows.js'
 import { deliveryOptionLabel } from '../../src/lib/deliveryOptions.js'
 import { orderNumber } from '../../src/lib/orderNumber.js'
+import { giftDateLabel } from '../../src/lib/gift.js'
 
 const GREEN = '#083525'
 const GOLD = '#D4A373'
@@ -326,6 +327,66 @@ export function joinRequestEmail({ request, siteUrl }) {
 
 // To the admin when a customer places an order. rows: the Orders rows for that order_id;
 // profile: the customer's users row (for address, phone and how they'd like to receive it).
+// ------------------------------------------------------------------ Gift page (/gift)
+const giftRows = (pairs) => pairs
+  .filter(([, value]) => value && String(value).trim())
+  .map(([label, value]) => `
+      <tr>
+        <td style="padding:10px 16px 10px 0;border-bottom:1px solid ${BORDER};font-family:${FONT};font-size:13px;color:${MUTED};vertical-align:top;white-space:nowrap;">${label}</td>
+        <td style="padding:10px 0;border-bottom:1px solid ${BORDER};font-family:${FONT};font-size:14px;line-height:1.6;color:#333333;">${escapeHtml(value)}</td>
+      </tr>`).join('')
+const giftPackageLine = (r) => `${r.package_weeks}-week package${Number(r.promo_savings) > 0 ? ` (holiday savings ${money(r.promo_savings)})` : ''}`
+
+// To the admin: a gift request from the gift page
+export function giftRequestEmail({ request: r, siteUrl }) {
+  const rows = giftRows([
+    ['Package', giftPackageLine(r)],
+    ['First delivery', giftDateLabel(r.first_delivery)],
+    ['From', `${r.buyer_name} · ${r.buyer_email} · ${r.buyer_phone}`],
+    ['For', `${r.recipient_name} · ${r.recipient_phone}`],
+    ['Address', [r.recipient_address, r.recipient_apartment].filter(Boolean).join(', ')],
+    ['Building', r.recipient_building_notes],
+    ['Allergies and dietary needs', r.allergies],
+    ['Gift card note', r.gift_note],
+    ['Anything else', r.anything_else]
+  ])
+  const body = `
+    ${eyebrow('Gift request')}
+    <h1 style="margin:0 0 20px 0;font-size:28px;line-height:1.25;font-weight:600;color:${GREEN};">${escapeHtml(r.buyer_name)} would like to gift ${escapeHtml(r.recipient_name)} ${r.package_weeks} weeks.</h1>
+    <p style="margin:0 0 24px 0;font-size:16px;line-height:1.7;">Nothing is paid yet. Reach out to confirm the details and arrange payment, then mark it confirmed on the Gifts tab.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid ${BORDER};">${rows}</table>
+    <div style="margin:32px 0 0 0;">${button(`${siteUrl}`, 'Open the Gifts tab')}</div>`
+  return {
+    subject: `Gift request: ${r.buyer_name} for ${r.recipient_name} (${r.package_weeks} weeks)`,
+    html: layout({ siteUrl, preheader: `${r.buyer_name} would like to gift ${r.package_weeks} weeks of dinners, starting ${giftDateLabel(r.first_delivery)}.`, body })
+  }
+}
+
+// To the buyer: we have the request, we'll be in touch to confirm and arrange payment
+export function giftReceivedEmail({ request: r, siteUrl }) {
+  const name = (r.buyer_name || '').trim().split(/\s+/)[0]
+  const rows = giftRows([
+    ['Package', giftPackageLine(r)],
+    ['For', r.recipient_name],
+    ['First delivery', giftDateLabel(r.first_delivery)],
+    ['Delivery address', [r.recipient_address, r.recipient_apartment].filter(Boolean).join(', ')],
+    ['Allergies and dietary needs', r.allergies],
+    ['Gift card note', r.gift_note]
+  ])
+  const body = `
+    ${eyebrow('Gift request received')}
+    <h1 style="margin:0 0 20px 0;font-size:28px;line-height:1.25;font-weight:600;color:${GREEN};">${greet('Thank you', name)}</h1>
+    <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;">What a lovely thing to do for ${escapeHtml(r.recipient_name)}. We have your request and we’ll be in touch shortly to confirm the details and arrange payment. Nothing has been charged.</p>
+    <p style="margin:0 0 28px 0;font-size:16px;line-height:1.7;">Here is what you told us, so you can check it over. If anything should change, simply reply to this email.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid ${BORDER};">${rows}</table>
+    <p style="margin:32px 0 0 0;font-size:16px;line-height:1.7;">Each Monday of the package, ${escapeHtml(r.recipient_name)} will receive three entrées and two sides, cooked from scratch that weekend, labeled and ready to reheat, with a guide written for that week’s menu. We’ll write your note by hand and tuck it into the first delivery.</p>
+    <p style="margin:24px 0 0 0;font-size:16px;line-height:1.7;">With warm wishes,<br>Andrea, Robert and Charles</p>`
+  return {
+    subject: `Your gift for ${r.recipient_name}: we have your request`,
+    html: layout({ siteUrl, preheader: `We’ll be in touch shortly to confirm the details and arrange payment.`, body })
+  }
+}
+
 // To a customer whose card checkout wasn't finished: the order is saved, not confirmed
 export function paymentReminderEmail({ rows, siteUrl, total, method = 'card', instructions = '' }) {
   const first = rows[0]

@@ -1,0 +1,99 @@
+import React, { useState } from 'react'
+import { supabase } from '../lib/supabase'
+import { giftDateLabel } from '../lib/gift'
+
+// Admin: gift requests from /gift, newest first, with a status to move each one along.
+const STATUSES = [['new', 'New'], ['contacted', 'Contacted'], ['confirmed', 'Confirmed'], ['declined', 'Declined']]
+const money = (n) => `$${Number(n || 0).toLocaleString('en-US')}`
+
+export default function GiftRequests({ requests, loading, error, onChanged }) {
+  const [filter, setFilter] = useState('open')
+  const [noteDraft, setNoteDraft] = useState({})
+
+  const shown = requests.filter(r => filter === 'all' ? true : filter === 'open' ? r.status !== 'declined' && r.status !== 'confirmed' : r.status === filter)
+
+  const setStatus = async (r, status) => {
+    const { error: err } = await supabase.from('gift_requests').update({ status }).eq('id', r.id)
+    if (err) { alert('Could not save: ' + err.message); return }
+    onChanged()
+  }
+  const saveNote = async (r) => {
+    const admin_note = (noteDraft[r.id] ?? r.admin_note ?? '').trim() || null
+    const { error: err } = await supabase.from('gift_requests').update({ admin_note }).eq('id', r.id)
+    if (err) { alert('Could not save the note: ' + err.message); return }
+    setNoteDraft(d => { const n = { ...d }; delete n[r.id]; return n })
+    onChanged()
+  }
+
+  const chip = (key, label) => (
+    <button key={key} onClick={() => setFilter(key)} style={{ padding: '6px 12px', border: '1px solid var(--a-border)', background: filter === key ? 'var(--a-green)' : 'var(--a-surface)', color: filter === key ? 'var(--a-cream)' : 'var(--a-ink)', cursor: 'pointer', fontSize: '13px', fontFamily: 'inherit' }}>{label}</button>
+  )
+  const line = (label, value) => value ? (
+    <p style={{ margin: '4px 0', fontSize: '14px', color: 'var(--a-ink)', lineHeight: 1.5 }}><span style={{ color: 'var(--a-muted)' }}>{label}:</span> {value}</p>
+  ) : null
+
+  return (
+    <div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '12px', flexWrap: 'wrap', marginBottom: '14px' }}>
+        <h2 style={{ color: 'var(--a-green)', margin: 0, fontSize: '22px' }}>Gift requests</h2>
+        <a href="/gift" target="_blank" rel="noreferrer" style={{ fontSize: '13px', color: 'var(--a-quiet)', textDecoration: 'underline' }}>Open the gift page</a>
+      </div>
+      <p style={{ margin: '0 0 16px 0', fontSize: '13px', color: 'var(--a-muted)', lineHeight: 1.6 }}>From dinnerwithcharles.com/gift. Each request also arrives by email at info@. Nothing is paid yet: reach out, agree the details and payment, then mark it confirmed.</p>
+      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '18px' }}>
+        {chip('open', `Open (${requests.filter(r => r.status === 'new' || r.status === 'contacted').length})`)}
+        {chip('confirmed', 'Confirmed')}
+        {chip('declined', 'Declined')}
+        {chip('all', `All (${requests.length})`)}
+      </div>
+      {loading && <p style={{ color: 'var(--a-muted)' }}>Loading…</p>}
+      {error && <p style={{ color: 'var(--a-bad-ink)' }}>{error}</p>}
+      {!loading && !error && shown.length === 0 && <p style={{ color: 'var(--a-muted)', fontSize: '14px' }}>Nothing here yet.</p>}
+      {shown.map(r => {
+        const open = r.status === 'new' || r.status === 'contacted'
+        return (
+          <div key={r.id} style={{ background: 'var(--a-surface)', border: `1px solid ${r.status === 'new' ? 'var(--a-gold)' : 'var(--a-border)'}`, padding: '18px 20px', marginBottom: '12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', alignItems: 'flex-start' }}>
+              <div>
+                <p style={{ margin: 0, fontSize: '16px', fontWeight: '600', color: 'var(--a-ink)' }}>{r.recipient_name} <span style={{ fontWeight: '400', color: 'var(--a-muted)' }}>· a gift from {r.buyer_name}</span></p>
+                <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: 'var(--a-muted)' }}>
+                  {r.package_weeks}-week package{Number(r.promo_savings) > 0 ? ` · holiday savings ${money(r.promo_savings)}` : ''} · first delivery {giftDateLabel(r.first_delivery)} · asked {new Date(r.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                </p>
+              </div>
+              <select value={r.status} onChange={e => setStatus(r, e.target.value)} style={{ padding: '7px 10px', border: '1px solid var(--a-border)', background: open ? 'var(--a-warn-bg)' : 'var(--a-surface)', color: 'var(--a-ink)', fontSize: '13px', fontFamily: 'inherit' }}>
+                {STATUSES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </select>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '8px 24px', marginTop: '14px' }}>
+              <div>
+                <p style={{ margin: '0 0 4px 0', fontSize: '11px', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--a-gold)', fontWeight: '600' }}>Buyer</p>
+                {line('Name', r.buyer_name)}
+                {line('Email', <a href={`mailto:${r.buyer_email}`} style={{ color: 'var(--a-green)' }}>{r.buyer_email}</a>)}
+                {line('Phone', <a href={`tel:${r.buyer_phone}`} style={{ color: 'var(--a-green)' }}>{r.buyer_phone}</a>)}
+              </div>
+              <div>
+                <p style={{ margin: '0 0 4px 0', fontSize: '11px', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--a-gold)', fontWeight: '600' }}>Recipient</p>
+                {line('Name', r.recipient_name)}
+                {line('Address', [r.recipient_address, r.recipient_apartment].filter(Boolean).join(', '))}
+                {line('Building', r.recipient_building_notes)}
+                {line('Phone', <a href={`tel:${r.recipient_phone}`} style={{ color: 'var(--a-green)' }}>{r.recipient_phone}</a>)}
+              </div>
+            </div>
+            <div style={{ marginTop: '12px', padding: '10px 12px', background: 'var(--a-warn-bg)', border: '1px solid var(--a-warn-border)' }}>
+              <p style={{ margin: 0, fontSize: '14px', color: 'var(--a-warn-ink)', lineHeight: 1.5 }}><strong>Allergies and dietary needs:</strong> {r.allergies || 'none given'}</p>
+            </div>
+            {r.gift_note && <p style={{ margin: '12px 0 0 0', fontSize: '14px', color: 'var(--a-ink)', lineHeight: 1.6 }}><span style={{ color: 'var(--a-muted)' }}>Gift card note:</span> <em>“{r.gift_note}”</em></p>}
+            {r.anything_else && <p style={{ margin: '8px 0 0 0', fontSize: '14px', color: 'var(--a-ink)', lineHeight: 1.6 }}><span style={{ color: 'var(--a-muted)' }}>Anything else:</span> {r.anything_else}</p>}
+
+            <div style={{ display: 'flex', gap: '8px', marginTop: '14px', alignItems: 'center' }}>
+              <input value={noteDraft[r.id] ?? r.admin_note ?? ''} onChange={e => setNoteDraft(d => ({ ...d, [r.id]: e.target.value }))} placeholder="Your note (paid by Zelle, spoke on the phone…)" style={{ flex: 1, padding: '8px 10px', border: '1px solid var(--a-border)', background: 'var(--a-cream)', color: 'var(--a-ink)', fontSize: '13px', fontFamily: 'inherit' }} />
+              {noteDraft[r.id] !== undefined && noteDraft[r.id] !== (r.admin_note ?? '') && (
+                <button onClick={() => saveNote(r)} style={{ padding: '8px 14px', background: 'var(--a-green)', color: 'var(--a-cream)', border: 'none', cursor: 'pointer', fontSize: '13px', fontFamily: 'inherit' }}>Save</button>
+              )}
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}

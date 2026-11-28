@@ -10,6 +10,7 @@ import PausedApp from './components/PausedApp'
 import WaitlistApp from './components/WaitlistApp'
 import LandingPage from './components/LandingPage'
 import PublicMenu from './components/PublicMenu'
+import GiftPage from './components/GiftPage'
 import PasswordForm from './components/PasswordForm'
 import { isAdminEmail } from './lib/admins'
 
@@ -83,6 +84,8 @@ function App() {
 
   // dinnerwithcharles.com/menu: this week's menu for anyone with the link, signed in or not
   if (window.location.pathname.replace(/\/+$/, '') === '/menu') return <PublicMenu />
+  // dinnerwithcharles.com/gift: the holiday gift page the ads land on, no sign-in needed
+  if (window.location.pathname.replace(/\/+$/, '') === '/gift') return <GiftPage />
 
   if (loading) {
     return loadingScreen
