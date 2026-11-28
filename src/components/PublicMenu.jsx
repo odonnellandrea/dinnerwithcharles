@@ -168,10 +168,10 @@ export default function PublicMenu() {
             <img src="/Round Badge.png" alt="" style={{ width: '64px', height: '64px', display: 'block', margin: '0 auto 16px' }} />
             <p style={{ margin: 0, fontFamily: serif, fontWeight: '700', fontStyle: 'italic', fontSize: '17px', color: GREEN }}>Pull up a chair.</p>
             <p style={{ margin: '6px 0 18px', fontFamily: serif, fontStyle: 'italic', fontSize: '12.5px', color: MUTED, lineHeight: 1.5 }}>
-              $165 plus tax for 3 entrées and 2 sides, delivered Monday. Each dish feeds 2–3 people. Our kitchen is at capacity for now, and we’re expanding soon. Join the waitlist and we’ll be in touch as spots open.
+              $165 plus tax for 3 entrées and 2 sides, delivered Monday. Each dish feeds 2–3 people. Our kitchen is at capacity for now, and we’re expanding soon. We review every application personally and we’ll be in touch as spots open.
             </p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '8px', maxWidth: '360px', margin: '0 auto' }}>
-              <a href="/?join=1" style={{ display: 'block', background: prefersDark() ? GOLD : GREEN, border: `1px solid ${prefersDark() ? GOLD : GREEN}`, color: prefersDark() ? '#083525' : PAGE, fontFamily: mono, fontSize: '11px', letterSpacing: '0.05em', padding: '12px 6px', textDecoration: 'none', textTransform: 'uppercase', textAlign: 'center', whiteSpace: 'nowrap' }}>Join the waitlist</a>
+              <a href="/?join=1" style={{ display: 'block', background: prefersDark() ? GOLD : GREEN, border: `1px solid ${prefersDark() ? GOLD : GREEN}`, color: prefersDark() ? '#083525' : PAGE, fontFamily: mono, fontSize: '11px', letterSpacing: '0.05em', padding: '12px 6px', textDecoration: 'none', textTransform: 'uppercase', textAlign: 'center', whiteSpace: 'nowrap' }}>Request to join</a>
               <a href="/" style={{ display: 'block', border: `1px solid ${GREEN}`, color: GREEN, fontFamily: mono, fontSize: '11px', letterSpacing: '0.05em', padding: '12px 6px', textDecoration: 'none', textTransform: 'uppercase', textAlign: 'center', whiteSpace: 'nowrap' }}>Sign in to order</a>
             </div>
           </div>

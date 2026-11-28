@@ -352,10 +352,10 @@ export default function SignupApp({ onBack, resubmitFor, onResubmitted }) {
         <div style={{ maxWidth: '600px', textAlign: 'center', background: 'var(--a-surface)', padding: '40px', borderRadius: '12px', border: '1px solid var(--a-border)' }}>
           <img src={brandLogo()} alt="Dinner with Charles" style={{ maxWidth: '200px', height: 'auto', marginBottom: '30px' }} />
           
-          <h1 style={{ color: 'var(--a-green)', marginBottom: '16px' }}>You're on the waitlist</h1>
+          <h1 style={{ color: 'var(--a-green)', marginBottom: '16px' }}>We have your request</h1>
           
           <p style={{ fontSize: '16px', color: 'var(--a-muted)', marginBottom: '12px', lineHeight: '1.6' }}>
-            Thank you for joining the Dinner with Charles waitlist. Our kitchen is at capacity for now, and we're expanding soon. We'll be in touch as spots open, and we can't wait to cook for you.
+            Thank you for requesting to join Dinner with Charles. Our kitchen is at capacity for now, and we're expanding soon. We review every application personally and we'll be in touch as spots open. We can't wait to cook for you.
           </p>
           
           <p style={{ fontSize: '16px', color: 'var(--a-muted)', marginBottom: '30px', lineHeight: '1.6' }}>
@@ -382,7 +382,7 @@ export default function SignupApp({ onBack, resubmitFor, onResubmitted }) {
           {step === 1 && (
             <div style={{ marginBottom: '24px', padding: '16px', background: 'var(--a-cream)', borderRadius: '8px', border: '1px solid var(--a-border)' }}>
               <p style={{ margin: '0', color: 'var(--a-muted)', fontSize: '14px', lineHeight: '1.6' }}>
-                Our kitchen is at capacity for now, and we're expanding soon. Tell us a little about your household to join the waitlist, and we'll be in touch as spots open. We can't wait to cook for you.
+                Our kitchen is at capacity for now, and we're expanding soon. Tell us a little about your household. We review every application personally and we'll be in touch as spots open. We can't wait to cook for you.
               </p>
             </div>
           )}
@@ -538,7 +538,7 @@ export default function SignupApp({ onBack, resubmitFor, onResubmitted }) {
               </button>
             ) : (
               <button onClick={handleSubmit} disabled={loading || loadingProfile} style={{ flex: 1, padding: '12px', background: 'var(--a-green)', color: 'var(--a-cream)', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '16px', fontWeight: '500', opacity: loading ? 0.5 : 1 }}>
-                {loading ? 'Submitting...' : isResubmit ? 'Resubmit Request' : 'Join the Waitlist'}
+                {loading ? 'Submitting...' : isResubmit ? 'Resubmit Request' : 'Request to Join'}
               </button>
             )}
           </div>

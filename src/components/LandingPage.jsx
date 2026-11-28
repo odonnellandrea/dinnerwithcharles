@@ -33,7 +33,7 @@ export default function LandingPage({ onSignIn, onJoin }) {
           <div className="landing-header-actions">
             <a className="landing-link" href="/gift">Gift a package</a>
             <button className="landing-link" onClick={onSignIn}>Sign In</button>
-            <button className="landing-btn" onClick={onJoin}>Join the Waitlist</button>
+            <button className="landing-btn" onClick={onJoin}>Request to Join</button>
           </div>
         </div>
       </header>
@@ -48,10 +48,10 @@ export default function LandingPage({ onSignIn, onJoin }) {
               ready to reheat and enjoy. Weeknight dinners, taken care of.
             </p>
             <div className="landing-hero-actions">
-              <button className="landing-btn" onClick={onJoin}>Join the Waitlist</button>
+              <button className="landing-btn" onClick={onJoin}>Request to Join</button>
               <button className="landing-btn landing-btn--outline" onClick={onSignIn}>Sign In</button>
             </div>
-            <p className="landing-capacity">Our kitchen is at capacity for now, and we’re expanding soon. Join the waitlist and we’ll be in touch as spots open. We can’t wait to cook for you.</p>
+            <p className="landing-capacity">Our kitchen is at capacity for now, and we’re expanding soon. We review every application personally and we’ll be in touch as spots open. We can’t wait to cook for you.</p>
           </div>
           <img className="landing-hero-photo" src="/images/roast-chicken-wide.jpg" alt="Sliced roast chicken with mustard sauce, baby potatoes and carrots on a burgundy plate" />
         </div>
@@ -203,13 +203,13 @@ export default function LandingPage({ onSignIn, onJoin }) {
 
       <section className="landing-join">
         <div className="landing-wrap">
-          <p className="landing-eyebrow">Waitlist</p>
-          <h2>Pull up a chair.</h2>
+          <p className="landing-eyebrow">Join us</p>
+          <h2>Request to join.</h2>
           <p>
             Our kitchen is at capacity for now, and we’re expanding soon. Tell us a little about your
-            household and we’ll be in touch as spots open. We can’t wait to cook for you.
+            household. We review every application personally and we’ll be in touch as spots open. We can’t wait to cook for you.
           </p>
-          <button className="landing-btn" onClick={onJoin}>Join the Waitlist</button>
+          <button className="landing-btn" onClick={onJoin}>Request to Join</button>
         </div>
       </section>
 
