@@ -153,7 +153,6 @@ export default function GiftPage() {
           <a href="/" className="landing-logo" aria-label="Dinner with Charles home"><img src="/Gold Horizontal Logo.png" alt="Dinner with Charles" /></a>
           <div className="landing-header-actions">
             <a className="landing-link" href="/">Home</a>
-            <a className="landing-link gift-header-menu" href="/menu">This week’s menu</a>
             <a className="landing-link" href="/">For yourself</a>
           </div>
         </div>
@@ -177,7 +176,7 @@ export default function GiftPage() {
             </div>
           )}
           <p className="gift-delivery-line">Delivered Monday anywhere in Manhattan.</p>
-          <p className="gift-self">Looking for your own table? <a href="/">Learn more about Weekly Kitchen</a>, or <a href="/menu">see this week’s menu</a>.</p>
+          <p className="gift-self">Looking for your own table? <a href="/">Learn more about our Weekly Kitchen</a>.</p>
         </div>
       </section>
 
@@ -293,10 +292,9 @@ export default function GiftPage() {
         <div className="landing-wrap">
           <p className="landing-eyebrow">For your own table</p>
           <h2>Rather have it yourself?</h2>
-          <p>Weekly Kitchen is the same food, every Monday: three entrées and two sides for your household, chosen from a new menu each week. How it works, pricing and how to join are all on our home page.</p>
+          <p>Our Weekly Kitchen is the same food, every Monday: three entrées and two sides for your household, chosen from a new menu each week. How it works, pricing and how to join are all on our home page.</p>
           <div className="gift-self-actions">
             <a className="landing-btn" href="/">Learn more</a>
-            <a className="landing-btn landing-btn--outline" href="/menu">See this week’s menu</a>
           </div>
         </div>
       </section>
