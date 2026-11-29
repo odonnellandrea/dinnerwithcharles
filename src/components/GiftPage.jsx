@@ -176,7 +176,7 @@ export default function GiftPage() {
             </div>
           )}
           <p className="gift-delivery-line">Delivered Monday anywhere in Manhattan.</p>
-          <p className="gift-self">Looking for your own table? <a href="/">Learn more about our Weekly Kitchen</a>.</p>
+          <p className="gift-self">Curious what a week looks like? <a href="/menus">See sample menus</a>. Looking for your own table? <a href="/">Learn more about our Weekly Kitchen</a>.</p>
         </div>
       </section>
 
@@ -295,6 +295,7 @@ export default function GiftPage() {
           <p>Our Weekly Kitchen is the same food, every Monday: three entrées and two sides for your household, chosen from a new menu each week. How it works, pricing and how to join are all on our home page.</p>
           <div className="gift-self-actions">
             <a className="landing-btn" href="/">Learn more</a>
+            <a className="landing-btn landing-btn--outline" href="/menus">See sample menus</a>
           </div>
         </div>
       </section>

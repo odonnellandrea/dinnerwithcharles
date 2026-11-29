@@ -105,6 +105,7 @@ export default function LandingPage({ onSignIn, onJoin }) {
             Menus change every week, from Japanese beef curry to rigatoni alla Norma, so there’s always
             something new to look forward to.
           </p>
+          <a className="landing-btn landing-btn--light" href="/menus">See sample menus</a>
         </div>
       </section>
 

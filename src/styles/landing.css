@@ -420,6 +420,26 @@ a.landing-link { text-decoration: none; white-space: nowrap; }
 .gift-thanks p.gift-thanks-sub { font-size: 15px; color: var(--muted); margin-bottom: 32px; }
 .gift-thanks a:not(.landing-btn) { color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
 
+/* Sample menus page (/menus) */
+.landing-band .landing-btn--light { margin-top: 28px; }
+.menus-jump { display: flex; flex-wrap: wrap; gap: 8px 10px; margin-top: 28px; }
+.menus-jump a { display: inline-block; padding: 8px 14px; border: 1px solid var(--border); color: var(--green); font-size: 13px; font-weight: 600; text-decoration: none; letter-spacing: 0.02em; }
+.menus-jump a:hover { border-color: var(--green); }
+.menus-list { padding: 24px 0 72px; }
+.menus-list .landing-wrap { max-width: 760px; }
+.menus-week { padding: 56px 0; border-bottom: 1px solid var(--border); scroll-margin-top: 24px; }
+.menus-week:last-child { border-bottom: none; }
+.menus-week h2 { font-size: clamp(26px, 3.5vw, 36px); line-height: 1.2; margin-bottom: 12px; }
+.menus-week p.menus-intro { margin: 0 0 28px 0; font-size: 16px; line-height: 1.7; color: var(--muted); }
+.menus-week h3 { font-size: 13px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--gold); margin: 28px 0 6px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.menus-week h3 span { color: var(--muted); font-weight: 500; letter-spacing: 0.04em; text-transform: none; font-size: 13px; margin-left: 8px; }
+.menus-week ul { list-style: none; margin: 0; padding: 0; }
+.menus-week li { padding: 16px 0; border-bottom: 1px solid var(--border); }
+.menus-week li:last-child { border-bottom: none; }
+.menus-week li strong { display: block; font-size: 17px; color: var(--green); }
+.menus-week li em { display: block; font-style: normal; font-size: 13px; color: var(--gold); letter-spacing: 0.02em; margin-top: 2px; }
+.menus-week li p { margin: 6px 0 0 0; font-size: 15px; line-height: 1.65; color: var(--muted); }
+
 /* The home page block that points to the gift page */
 .landing-gift { background: var(--green); color: var(--cream); }
 .landing-gift .landing-wrap { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 64px; align-items: center; padding-top: 88px; padding-bottom: 88px; }
@@ -455,6 +475,8 @@ a.landing-link { text-decoration: none; white-space: nowrap; }
 @media (prefers-color-scheme: dark) {
   .gift-hero, .gift-group, .gift-thanks, .gift-package.is-active, .gift p.gift-error--big, .gift-total, .gift-self-block { background: var(--surface); }
   .gift-hero p.gift-self a { color: var(--fg); }
+  .menus-jump a, .menus-week li strong { color: var(--fg); }
+  .menus-jump a { border-color: var(--border); }
   .gift-total .gift-total-due, .gift-total .gift-total-save { color: var(--fg); }
   .gift-promo, .gift-field input, .gift-field textarea, .gift-field select, .gift-package { background: var(--bg); color: var(--fg); }
   .gift-hero p.gift-delivery-line, .gift-promo li, .gift-field label, .gift-package-name, .gift-package-price, .gift-group--important legend { color: var(--fg); }
