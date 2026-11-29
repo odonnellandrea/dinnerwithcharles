@@ -104,7 +104,7 @@ export default function LandingPage({ onSignIn, onJoin }) {
           <p className="landing-eyebrow">The menu</p>
           <h2>Inspired by where we’ve traveled and what we love to eat.</h2>
           <p>
-            Menus change every week, from <a href="/menus#japan">Japanese beef curry</a> to <a href="/menus#autumn-classics">chicken Parmesan</a> and <a href="/menus#peppercorn-and-portugal">Portuguese salt cod fritters</a>, so there’s always
+            Menus change every week, from Japanese beef curry to chicken Parmesan and Portuguese salt cod fritters, so there’s always
             something new to look forward to.
           </p>
           <a className="landing-btn landing-btn--light" href="/menus">See sample menus</a>
