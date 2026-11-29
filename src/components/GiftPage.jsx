@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { CARD_PRICE } from '../lib/pricing'
-import { GIFT_COPY, GIFT_OCCASIONS, readUtm, giftTotal, GIFT_DELIVERY_PER_WEEK, GIFT_PACKAGES, GIFT_PROMO_ENDS_LABEL, giftPromoActive, giftSavings, giftPackagePrice, giftMondays, giftDateLabel, looksLikeManhattan, isValidEmail } from '../lib/gift'
+import { GIFT_COPY, GIFT_OCCASIONS, readUtm, giftTotal, GIFT_DELIVERY_PER_WEEK, GIFT_USE_WITHIN, GIFT_PACKAGES, GIFT_PROMO_ENDS_LABEL, giftPromoActive, giftSavings, giftPackagePrice, giftMondays, giftDateLabel, looksLikeManhattan, isValidEmail } from '../lib/gift'
 import '../styles/landing.css'
 
 // dinnerwithcharles.com/gift: the holiday gift page the Instagram and Facebook ads land on.
@@ -185,7 +185,7 @@ export default function GiftPage() {
             <div className="gift-thanks">
               <p className="landing-eyebrow">Gift confirmed</p>
               <h2>Thank you.</h2>
-              <p>Your payment is in and the gift is on. We’ll be in touch shortly to confirm the details with you and to welcome them.</p>
+              <p>Your payment is in and their dinners are all set. We’ll reach out to them to welcome them and set everything up; you don’t need to do a thing.</p>
               <p className="gift-thanks-sub">A receipt and a copy of the details are on their way to your email. If anything should change, write to us at <a href="mailto:info@dinnerwithcharles.com">info@dinnerwithcharles.com</a>.</p>
               <a className="landing-btn landing-btn--outline" href="/">Back to Dinner with Charles</a>
             </div>
@@ -223,7 +223,7 @@ export default function GiftPage() {
                     )
                   })}
                 </div>
-                <p className="gift-hint">{money(CARD_PRICE)} a week, plus {money(GIFT_DELIVERY_PER_WEEK)} a week for delivery anywhere in Manhattan. Each dish serves two to three.</p>
+                <p className="gift-hint">{money(CARD_PRICE)} a week, plus {money(GIFT_DELIVERY_PER_WEEK)} a week for delivery anywhere in Manhattan. Each dish serves two to three. The weeks are theirs to use within {GIFT_USE_WITHIN} of the first delivery.</p>
               </fieldset>
 
               <fieldset className="gift-group">
@@ -279,7 +279,7 @@ export default function GiftPage() {
               </div>
               <div className="gift-submit">
                 <button type="submit" className="landing-btn" disabled={sending}>{sending ? 'Opening payment…' : 'Continue to payment'}</button>
-                <p className="gift-hint">Paid securely by card through Stripe. Apple Pay and Google Pay work too. <span className="gift-required">*</span> Required</p>
+                <p className="gift-hint">Paid securely by card through Stripe. Apple Pay and Google Pay work too. The weeks are used within {GIFT_USE_WITHIN} of the first delivery. <span className="gift-required">*</span> Required</p>
               </div>
             </form>
           )}

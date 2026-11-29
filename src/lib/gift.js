@@ -46,6 +46,8 @@ export const giftPackagePrice = (weeks) => Number(weeks) * CARD_PRICE
 // What the buyer pays: the package at the card price, less the savings, plus NY sales tax on each
 // delivery week that falls on or after the tax start date, and a flat delivery charge per week.
 export const GIFT_DELIVERY_PER_WEEK = 10
+// The weeks are used within this long of the first delivery
+export const GIFT_USE_WITHIN = 'three months'
 export function giftTotal(weeks, firstDelivery, savings = 0) {
   const n = Number(weeks) || 0
   const listPrice = giftPackagePrice(n)

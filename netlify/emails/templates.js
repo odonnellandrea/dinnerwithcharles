@@ -2,7 +2,7 @@ import { priceOrder, MESSENGER_FEE_RANGE, TAX_LABEL } from '../../src/lib/pricin
 import { formatWindows } from '../../src/lib/deliveryWindows.js'
 import { deliveryOptionLabel } from '../../src/lib/deliveryOptions.js'
 import { orderNumber } from '../../src/lib/orderNumber.js'
-import { giftDateLabel } from '../../src/lib/gift.js'
+import { giftDateLabel, GIFT_USE_WITHIN } from '../../src/lib/gift.js'
 
 const GREEN = '#083525'
 const GOLD = '#D4A373'
@@ -329,6 +329,21 @@ export function joinRequestEmail({ request, siteUrl }) {
 // To the admin when a customer places an order. rows: the Orders rows for that order_id;
 // profile: the customer's users row (for address, phone and how they'd like to receive it).
 // ------------------------------------------------------------------ Gift page (/gift)
+// A details block for the gift emails: small-caps section headings, label and value on each row
+const giftSection = (title, pairs) => {
+  const rows = pairs.filter(([, value]) => value && String(value).trim()).map(([label, value]) => `
+      <tr>
+        <td style="padding:8px 16px 8px 0;font-family:${FONT};font-size:14px;color:${MUTED};vertical-align:top;width:150px;">${label}</td>
+        <td style="padding:8px 0;font-family:${FONT};font-size:15px;line-height:1.6;color:#333333;font-weight:500;">${escapeHtml(value)}</td>
+      </tr>`).join('')
+  if (!rows) return ''
+  return `
+    <tr><td colspan="2" style="padding:22px 0 6px 0;font-family:${FONT};font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:${GOLD};font-weight:600;border-bottom:1px solid ${BORDER};">${title}</td></tr>
+    ${rows}`
+}
+const giftDetails = (sections) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0;">${sections.join('')}</table>`
+const giftNoteBlock = (r) => r.gift_note ? `<blockquote style="margin:24px 0 0 0;padding:16px 20px;border-left:3px solid ${GOLD};background:${CREAM};font-size:16px;line-height:1.7;color:#333333;font-style:italic;">“${escapeHtml(r.gift_note)}”</blockquote>` : ''
+// kept for the admin notice
 const giftRows = (pairs) => pairs
   .filter(([, value]) => value && String(value).trim())
   .map(([label, value]) => `
@@ -369,26 +384,46 @@ export function giftRequestEmail({ request: r, siteUrl, paid = null }) {
 // To the buyer: we have the request, we'll be in touch to confirm and arrange payment
 export function giftReceivedEmail({ request: r, siteUrl, paid = null }) {
   const name = (r.buyer_name || '').trim().split(/\s+/)[0]
-  const rows = giftRows([
-    ['Package', giftPackageLine(r)],
-    ...(paid ? [['Paid', `${money(paid.amount)} by card`]] : []),
-    ['For', r.recipient_name],
-    ['First delivery', giftDateLabel(r.first_delivery)],
-    ['Delivery address', [r.recipient_address, r.recipient_apartment].filter(Boolean).join(', ')],
-    ['Allergies and dietary needs', r.allergies],
-    ['Gift card note', r.gift_note]
+  const who = escapeHtml(r.recipient_name)
+  const weeks = `${r.package_weeks} week${r.package_weeks === 1 ? '' : 's'}`
+  const details = giftDetails([
+    giftSection('The gift', [
+      ['Package', `${weeks} of dinners: 3 entrées and 2 sides each week`],
+      ['First delivery', giftDateLabel(r.first_delivery)],
+      ['Use by', `Within ${GIFT_USE_WITHIN} of the first delivery`],
+      paid ? ['Paid', `${money(paid.amount)} by card, delivery included`] : null
+    ].filter(Boolean)),
+    giftSection('Delivering to', [
+      ['Name', r.recipient_name],
+      ['Address', [r.recipient_address, r.recipient_apartment].filter(Boolean).join(', ')],
+      ['Building', r.recipient_building_notes],
+      ['Phone', r.recipient_phone],
+      ['Email', r.recipient_email]
+    ]),
+    giftSection('For the kitchen', [
+      ['Allergies and dietary needs', r.allergies],
+      ['Occasion', r.occasion],
+      ['Anything else', r.anything_else]
+    ])
   ])
-  const body = `
-    ${eyebrow(paid ? 'Gift confirmed' : 'Gift request received')}
+  const body = paid ? `
+    ${eyebrow('All set')}
     <h1 style="margin:0 0 20px 0;font-size:28px;line-height:1.25;font-weight:600;color:${GREEN};">${greet('Thank you', name)}</h1>
-    <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;">What a lovely thing to do for ${escapeHtml(r.recipient_name)}. ${paid ? `Your payment of ${money(paid.amount)} is in and the gift is confirmed. We’ll be in touch shortly to confirm the details with you, and we’ll reach out to ${escapeHtml(r.recipient_name)} to welcome them.` : 'We have your request and we’ll be in touch shortly to confirm the details and arrange payment. Nothing has been charged.'}</p>
-    <p style="margin:0 0 28px 0;font-size:16px;line-height:1.7;">Here is what you told us, so you can check it over. If anything should change, simply reply to this email.</p>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid ${BORDER};">${rows}</table>
-    <p style="margin:32px 0 0 0;font-size:16px;line-height:1.7;">Each Monday of the package, ${escapeHtml(r.recipient_name)} will receive three entrées and two sides, cooked from scratch that weekend, labeled and ready to reheat, with a guide written for that week’s menu. We’ll write your note by hand and tuck it into the first delivery.</p>
+    <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;">What a lovely thing to do for ${who}. Your payment of <strong style="color:${GREEN};">${money(paid.amount)}</strong> is in, and ${who}’s ${weeks} of dinners are all set.</p>
+    <p style="margin:0 0 8px 0;font-size:16px;line-height:1.7;">We’ll reach out to ${who} to welcome them and set everything up. You don’t need to do a thing. Here is everything you told us; if anything should change, simply reply to this email.</p>
+    ${details}
+    ${r.gift_note ? `<p style="margin:28px 0 0 0;font-size:13px;letter-spacing:0.16em;text-transform:uppercase;color:${GOLD};font-weight:600;">Your note, written by hand into the first delivery</p>${giftNoteBlock(r)}` : ''}
+    <p style="margin:32px 0 0 0;font-size:16px;line-height:1.7;">Each Monday, ${who} will receive three entrées and two sides, cooked from scratch that weekend, labeled and ready to reheat, with a guide written for that week’s menu. The weeks are theirs to use within ${GIFT_USE_WITHIN} of the first delivery.</p>
+    <p style="margin:24px 0 0 0;font-size:16px;line-height:1.7;">With warm wishes,<br>Andrea, Robert and Charles</p>` : `
+    ${eyebrow('Gift request received')}
+    <h1 style="margin:0 0 20px 0;font-size:28px;line-height:1.25;font-weight:600;color:${GREEN};">${greet('Thank you', name)}</h1>
+    <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;">What a lovely thing to do for ${who}. We have your request and we’ll be in touch shortly to arrange payment. Nothing has been charged.</p>
+    ${details}
+    ${giftNoteBlock(r)}
     <p style="margin:24px 0 0 0;font-size:16px;line-height:1.7;">With warm wishes,<br>Andrea, Robert and Charles</p>`
   return {
-    subject: paid ? `Your gift for ${r.recipient_name} is confirmed` : `Your gift for ${r.recipient_name}: we have your request`,
-    html: layout({ siteUrl, preheader: paid ? `Paid and confirmed. We’ll be in touch shortly.` : `We’ll be in touch shortly to confirm the details and arrange payment.`, body })
+    subject: paid ? `${r.recipient_name}’s dinners are all set` : `Your gift for ${r.recipient_name}: we have your request`,
+    html: layout({ siteUrl, preheader: paid ? `Paid, and ${weeks} of dinners on the way to ${r.recipient_name} from ${giftDateLabel(r.first_delivery)}.` : `We’ll be in touch shortly to arrange payment.`, body })
   }
 }
 
@@ -404,7 +439,7 @@ export function giftWelcomeEmail({ gift: g, profile, link, siteUrl }) {
     ${g.gift_note ? `<blockquote style="margin:0 0 24px 0;padding:16px 20px;border-left:3px solid ${GOLD};background:${CREAM};font-size:16px;line-height:1.7;color:#333333;font-style:italic;">“${escapeHtml(g.gift_note)}”<br><span style="font-style:normal;color:${MUTED};font-size:14px;">— ${escapeHtml(g.buyer_name)}</span></blockquote>` : ''}
     <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;">We’ve set up your account with the details ${escapeHtml(giver)} gave us. Tap below to choose a password, then take a minute to check your allergies and tastes so we cook around the right things from the first week.</p>
     <div style="margin:28px 0;">${button(link || siteUrl, 'Set your password and see the menu')}</div>
-    <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;">Each week the new menu arrives by email. Pick your three entrées and two sides by the closing time shown, and the gift covers it: nothing to pay. Anything beyond the package, such as an extra entrée, shows its price before you confirm.</p>
+    <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;">Each week the new menu arrives by email. Pick your three entrées and two sides by the closing time shown, and the gift covers it: nothing to pay. Anything beyond the package, such as an extra entrée, shows its price before you confirm. Your ${g.package_weeks} weeks are yours to use within ${GIFT_USE_WITHIN} of the first delivery, so skipping a week here and there is no trouble.</p>
     <p style="margin:24px 0 0 0;font-size:16px;line-height:1.7;">We can’t wait to cook for you.<br>Andrea, Robert and Charles</p>
     <p style="margin:32px 0 0 0;font-size:13px;line-height:1.7;color:#999999;">The link above works once. If it has expired, use “Forgot password” on ${escapeHtml(siteUrl.replace(/^https?:\/\//, ''))} with this email address.</p>`
   return {
