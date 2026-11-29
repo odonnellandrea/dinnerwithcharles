@@ -2,7 +2,7 @@ import React, { useEffect } from 'react'
 import { SAMPLE_MENUS } from '../data/sampleMenus'
 import '../styles/landing.css'
 
-// dinnerwithcharles.com/menus: a few past weeks, so anyone can see what the Weekly Kitchen cooks.
+// dinnerwithcharles.com/sample-menus: a few past weeks, so anyone can see what the Weekly Kitchen cooks.
 // No sign-in. The live week for customers stays at /menu.
 export default function SampleMenus() {
   useEffect(() => {

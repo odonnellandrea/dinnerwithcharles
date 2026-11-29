@@ -87,8 +87,8 @@ function App() {
   if (window.location.pathname.replace(/\/+$/, '') === '/menu') return <PublicMenu />
   // dinnerwithcharles.com/gift: the holiday gift page the ads land on, no sign-in needed
   if (window.location.pathname.replace(/\/+$/, '') === '/gift') return <GiftPage />
-  // dinnerwithcharles.com/menus: a few past weeks, for anyone
-  if (window.location.pathname.replace(/\/+$/, '') === '/menus') return <SampleMenus />
+  // dinnerwithcharles.com/sample-menus (and the older /menus): a few past weeks, for anyone
+  if (['/sample-menus', '/menus'].includes(window.location.pathname.replace(/\/+$/, ''))) return <SampleMenus />
 
   if (loading) {
     return loadingScreen

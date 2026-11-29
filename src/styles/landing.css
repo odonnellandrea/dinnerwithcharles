@@ -425,7 +425,7 @@ a.landing-link { text-decoration: none; white-space: nowrap; }
 .gift-thanks p.gift-thanks-sub { font-size: 15px; color: var(--muted); margin-bottom: 32px; }
 .gift-thanks a:not(.landing-btn) { color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
 
-/* Sample menus page (/menus) */
+/* Sample menus page (/sample-menus) */
 .landing-band .landing-btn--light { margin-top: 28px; }
 .menus-jump { display: flex; flex-wrap: wrap; gap: 8px 10px; margin-top: 28px; }
 .menus-jump a { display: inline-block; padding: 8px 14px; border: 1px solid var(--border); color: var(--green); font-size: 13px; font-weight: 600; text-decoration: none; letter-spacing: 0.02em; }

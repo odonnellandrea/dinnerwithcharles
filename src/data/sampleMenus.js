@@ -1,4 +1,4 @@
-// Sample menus for dinnerwithcharles.com/menus: past weeks, copied from the menu sheet, so people
+// Sample menus for dinnerwithcharles.com/sample-menus: past weeks, copied from the menu sheet, so people
 // who aren't customers yet can see what a week looks like. Add-ons are left out. Update by hand
 // when a new favourite deserves a place.
 export const SAMPLE_MENUS = [

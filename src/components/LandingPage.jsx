@@ -31,7 +31,7 @@ export default function LandingPage({ onSignIn, onJoin }) {
         <div className="landing-wrap">
           <a href="/" className="landing-logo" aria-label="Dinner with Charles home"><img src="/Gold Horizontal Logo.png" alt="Dinner with Charles" /></a>
           <div className="landing-header-actions">
-            <a className="landing-link landing-link--menus" href="/menus">Sample menus</a>
+            <a className="landing-link landing-link--menus" href="/sample-menus">Sample menus</a>
             <a className="landing-link" href="/gift">Gift a package</a>
             <button className="landing-link" onClick={onSignIn}>Sign In</button>
             <button className="landing-btn" onClick={onJoin}>Request to Join</button>
@@ -57,7 +57,7 @@ export default function LandingPage({ onSignIn, onJoin }) {
               <a className="landing-btn landing-btn--outline" href="/gift">Gift a package</a>
               <button className="landing-link landing-hero-signin" onClick={onSignIn}>Sign In</button>
             </div>
-            <p className="landing-hero-menus">Curious what a week looks like? <a href="/menus">See sample menus</a>.</p>
+            <p className="landing-hero-menus">Curious what a week looks like? <a href="/sample-menus">See sample menus</a>.</p>
           </div>
           <img className="landing-hero-photo" src="/images/roast-chicken-wide.jpg" alt="Sliced roast chicken with mustard sauce, baby potatoes and carrots on a burgundy plate" />
         </div>
@@ -107,7 +107,7 @@ export default function LandingPage({ onSignIn, onJoin }) {
             Menus change every week, from Japanese beef curry to chicken Parmesan and Portuguese salt cod fritters, so there’s always
             something new to look forward to.
           </p>
-          <a className="landing-btn landing-btn--light" href="/menus">See sample menus</a>
+          <a className="landing-btn landing-btn--light" href="/sample-menus">See sample menus</a>
         </div>
       </section>
 
