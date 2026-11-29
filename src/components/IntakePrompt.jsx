@@ -21,7 +21,7 @@ export default function IntakePrompt({ user, profile, onDone }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const first = profile?.first_name || String(profile?.name || '').split(' ')[0] || ''
-  const from = String(profile?.heard_about_detail || '').replace(/^Gift from /, '')
+  const from = String(profile?.heard_about_detail || '').replace(/^Gift from /, '').replace(/\s*\([^)]*\)\s*$/, '')
 
   const save = async () => {
     if (!String(form.allergies).trim()) { setError('Please tell us about allergies, or write “none”.'); return }
