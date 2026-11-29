@@ -95,6 +95,14 @@
 .landing-header .landing-btn { padding: 10px 20px; font-size: 13px; }
 a.landing-link { text-decoration: none; white-space: nowrap; }
 
+/* A slim gold band under the header pointing to the gift page */
+.landing-ribbon { display: block; background: var(--gold); color: var(--green); text-decoration: none; font-size: 14px; letter-spacing: 0.01em; }
+.landing-ribbon .landing-wrap { display: block; padding-top: 11px; padding-bottom: 11px; text-align: center; line-height: 1.5; }
+.landing-ribbon strong { font-weight: 700; }
+.landing-ribbon em { font-style: normal; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; margin-left: 6px; }
+.landing-ribbon:hover { background: #c9955f; }
+.landing-hero-signin { align-self: center; margin-left: 8px; }
+
 /* Hero */
 .landing-hero .landing-wrap {
   display: grid;
@@ -294,6 +302,9 @@ a.landing-link { text-decoration: none; white-space: nowrap; }
   .landing-gallery::-webkit-scrollbar { display: none; }
   .landing-gallery img { flex: 0 0 auto; width: 78%; min-width: 0; scroll-snap-align: start; }
   .landing-hero-actions .landing-btn { flex: 1 1 100%; text-align: center; }
+  .landing-hero-signin { flex: 1 1 100%; margin: 6px 0 0; padding: 10px; }
+  .landing-ribbon { font-size: 13px; }
+  .landing-ribbon em { display: block; margin: 2px 0 0; }
   .landing-hero-photo { aspect-ratio: 1 / 1; }
   .landing-price-card { padding: 28px 24px; }
   .landing-join { padding: 64px 0; }
@@ -444,4 +455,5 @@ a.landing-link { text-decoration: none; white-space: nowrap; }
   .gift p.gift-error { color: #f0a090; }
   .gift-field.has-error input, .gift-field.has-error textarea, .gift-field.has-error select { border-color: #f0a090; }
   .landing-gift { background: var(--bar); }
+  .landing-ribbon { background: var(--gold); color: #083525; }
 }

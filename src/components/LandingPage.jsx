@@ -1,6 +1,6 @@
 import React from 'react'
 import { CARD_PRICE, BASE_ENTREES, BASE_SALADS, EXTRA_ENTREE_PRICE, EXTRA_SALAD_PRICE, MESSENGER_FEE_RANGE } from '../lib/pricing'
-import { GIFT_COPY, GIFT_PACKAGES, GIFT_PROMO_ENDS_LABEL, giftPromoActive } from '../lib/gift'
+import { GIFT_COPY, GIFT_PACKAGES, GIFT_PROMO_ENDS_LABEL, giftPromoActive, giftPackagePrice, GIFT_DELIVERY_PER_WEEK } from '../lib/gift'
 import '../styles/landing.css'
 
 const INSTAGRAM_URL = 'https://www.instagram.com/dinnerwithcharles/'
@@ -38,6 +38,10 @@ export default function LandingPage({ onSignIn, onJoin }) {
         </div>
       </header>
 
+      <a className="landing-ribbon" href="/gift">
+        <span className="landing-wrap"><strong>Give a week of dinners.</strong> Gift packages from ${CARD_PRICE + GIFT_DELIVERY_PER_WEEK}, delivered anywhere in Manhattan. <em>Gift a package →</em></span>
+      </a>
+
       <section className="landing-hero">
         <div className="landing-wrap">
           <div>
@@ -49,7 +53,8 @@ export default function LandingPage({ onSignIn, onJoin }) {
             </p>
             <div className="landing-hero-actions">
               <button className="landing-btn" onClick={onJoin}>Request to Join</button>
-              <button className="landing-btn landing-btn--outline" onClick={onSignIn}>Sign In</button>
+              <a className="landing-btn landing-btn--outline" href="/gift">Gift a package</a>
+              <button className="landing-link landing-hero-signin" onClick={onSignIn}>Sign In</button>
             </div>
           </div>
           <img className="landing-hero-photo" src="/images/roast-chicken-wide.jpg" alt="Sliced roast chicken with mustard sauce, baby potatoes and carrots on a burgundy plate" />
@@ -70,6 +75,24 @@ export default function LandingPage({ onSignIn, onJoin }) {
                 <p>{step.body}</p>
               </div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="landing-gift">
+        <div className="landing-wrap">
+          <div>
+            <p className="landing-eyebrow">Gift a package</p>
+            <h2>{GIFT_COPY.headline}</h2>
+            {GIFT_COPY.body.map((line, i) => <p key={i}>{line}</p>)}
+            <a className="landing-btn" href="/gift">Gift a package</a>
+          </div>
+          <div className="landing-gift-card">
+            <p className="landing-eyebrow">{giftPromoActive() ? 'Holiday promotion' : 'Gift packages'}</p>
+            <ul>
+              {GIFT_PACKAGES.map(p => <li key={p.weeks}><span>{p.weeks} week{p.weeks === 1 ? '' : 's'}</span><span>{giftPromoActive() && p.savings > 0 ? `save $${p.savings}` : `$${giftPackagePrice(p.weeks) + p.weeks * GIFT_DELIVERY_PER_WEEK}`}</span></li>)}
+            </ul>
+            <p className="landing-gift-ends">{giftPromoActive() ? `Offer ends ${GIFT_PROMO_ENDS_LABEL}` : '3 entrées and 2 sides each week, delivery anywhere in Manhattan included, plus tax.'}</p>
           </div>
         </div>
       </section>
@@ -177,26 +200,6 @@ export default function LandingPage({ onSignIn, onJoin }) {
               <a className="landing-link" href="https://instagram.com/dinnerwithcharles" target="_blank" rel="noreferrer">or message us on Instagram</a>
             </div>
           </div>
-        </div>
-      </section>
-
-      <section className="landing-gift">
-        <div className="landing-wrap">
-          <div>
-            <p className="landing-eyebrow">Gift a package</p>
-            <h2>{GIFT_COPY.headline}</h2>
-            {GIFT_COPY.body.map((line, i) => <p key={i}>{line}</p>)}
-            <a className="landing-btn" href="/gift">Gift a package</a>
-          </div>
-          {giftPromoActive() && (
-            <div className="landing-gift-card">
-              <p className="landing-eyebrow">Holiday promotion</p>
-              <ul>
-                {GIFT_PACKAGES.map(p => <li key={p.weeks}><span>{p.weeks}-week package</span><span>save ${p.savings}</span></li>)}
-              </ul>
-              <p className="landing-gift-ends">Offer ends {GIFT_PROMO_ENDS_LABEL}</p>
-            </div>
-          )}
         </div>
       </section>
 
