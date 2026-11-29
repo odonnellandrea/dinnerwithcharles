@@ -108,7 +108,7 @@ export default function GiftRequests({ requests, customers = [], loading, error,
 
             {r.paid_at && !r.linked_email && (
               <div style={{ marginTop: '14px', padding: '12px', border: '1px solid var(--a-green)', background: 'var(--a-cream)' }}>
-                <p style={{ margin: '0 0 8px 0', fontSize: '13px', color: 'var(--a-ink)', lineHeight: 1.5 }}><strong>Link to the recipient’s account.</strong> Once {r.recipient_name} has signed up and you’ve approved them, choose them here. The gift goes on as {r.package_weeks} weeks of credit, and remember to set their messenger fee to $0 while it runs.</p>
+                <p style={{ margin: '0 0 8px 0', fontSize: '13px', color: 'var(--a-ink)', lineHeight: 1.5 }}><strong>Link to the recipient’s account.</strong> Once {r.recipient_name} has signed up and you’ve approved them, choose them here. The gift goes on as {r.package_weeks} weeks of credit, and set their messenger fee to $0 while it runs (the buyer has paid $10 a week for delivery).</p>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                   <select value={linking[r.id] || ''} onChange={e => setLinking(l => ({ ...l, [r.id]: e.target.value }))} style={{ flex: 1, minWidth: '200px', padding: '8px 10px', border: '1px solid var(--a-border)', background: 'var(--a-surface)', color: 'var(--a-ink)', fontSize: '13px', fontFamily: 'inherit' }}>
                     <option value="">Choose their account…</option>

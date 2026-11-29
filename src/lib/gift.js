@@ -42,19 +42,21 @@ export const giftSavings = (weeks, now = Date.now()) =>
   giftPromoActive(now) ? (GIFT_PACKAGES.find(p => p.weeks === Number(weeks))?.savings || 0) : 0
 export const giftPackagePrice = (weeks) => Number(weeks) * CARD_PRICE
 // What the buyer pays: the package at the card price, less the savings, plus NY sales tax on each
-// delivery week that falls on or after the tax start date. Delivery is included in a gift.
+// delivery week that falls on or after the tax start date, and a flat delivery charge per week.
+export const GIFT_DELIVERY_PER_WEEK = 10
 export function giftTotal(weeks, firstDelivery, savings = 0) {
   const n = Number(weeks) || 0
   const listPrice = giftPackagePrice(n)
   const subtotal = Math.max(0, listPrice - (Number(savings) || 0))
-  const perWeek = n ? subtotal / n : 0
+  const delivery = n * GIFT_DELIVERY_PER_WEEK
+  const perWeek = n ? (subtotal + delivery) / n : 0
   let taxedWeeks = 0
   if (firstDelivery) {
     const d = new Date(String(firstDelivery).slice(0, 10) + 'T12:00:00')
     for (let i = 0; i < n; i++) { if (ymd(d) >= TAX_STARTS) taxedWeeks++; d.setDate(d.getDate() + 7) }
   }
   const tax = Math.round(perWeek * taxedWeeks * TAX_RATE * 100) / 100
-  return { weeks: n, listPrice, savings: listPrice - subtotal, subtotal, taxedWeeks, tax, total: Math.round((subtotal + tax) * 100) / 100 }
+  return { weeks: n, listPrice, savings: listPrice - subtotal, subtotal, delivery, taxedWeeks, tax, total: Math.round((subtotal + delivery + tax) * 100) / 100 }
 }
 
 // Mondays a gift can start on: from the first Monday of the promotion, skipping any already past

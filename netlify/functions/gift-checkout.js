@@ -1,6 +1,6 @@
 import Stripe from 'stripe'
 import { createClient } from '@supabase/supabase-js'
-import { giftTotal, giftDateLabel } from '../../src/lib/gift.js'
+import { giftTotal, giftDateLabel, GIFT_DELIVERY_PER_WEEK } from '../../src/lib/gift.js'
 import { TAX_LABEL } from '../../src/lib/pricing.js'
 
 // POST /.netlify/functions/gift-checkout  { id }
@@ -49,6 +49,7 @@ export default async (req) => {
           name: `Gift: ${r.package_weeks}-week package for ${r.recipient_name}`,
           description: `${r.package_weeks} Monday deliveries of 3 entrées and 2 sides, from ${giftDateLabel(r.first_delivery)}${price.savings > 0 ? ` · holiday savings $${price.savings} applied` : ''}`
         } } },
+        { quantity: r.package_weeks, price_data: { currency: 'usd', unit_amount: GIFT_DELIVERY_PER_WEEK * 100, product_data: { name: 'Delivery, anywhere in Manhattan', description: 'Per week' } } },
         ...(price.tax > 0 ? [{ quantity: 1, price_data: { currency: 'usd', unit_amount: Math.round(price.tax * 100), product_data: { name: TAX_LABEL } } }] : [])
       ],
       success_url: `${siteUrl}/gift?paid=${encodeURIComponent(r.id)}`,

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { CARD_PRICE } from '../lib/pricing'
-import { GIFT_COPY, GIFT_OCCASIONS, readUtm, giftTotal, GIFT_PACKAGES, GIFT_PROMO_ENDS_LABEL, giftPromoActive, giftSavings, giftPackagePrice, giftMondays, giftDateLabel, looksLikeManhattan, isValidEmail } from '../lib/gift'
+import { GIFT_COPY, GIFT_OCCASIONS, readUtm, giftTotal, GIFT_DELIVERY_PER_WEEK, GIFT_PACKAGES, GIFT_PROMO_ENDS_LABEL, giftPromoActive, giftSavings, giftPackagePrice, giftMondays, giftDateLabel, looksLikeManhattan, isValidEmail } from '../lib/gift'
 import '../styles/landing.css'
 
 // dinnerwithcharles.com/gift: the holiday gift page the Instagram and Facebook ads land on.
@@ -220,7 +220,7 @@ export default function GiftPage() {
                     )
                   })}
                 </div>
-                <p className="gift-hint">{money(CARD_PRICE)} a week. Delivery anywhere in Manhattan is included. Each dish serves two to three.</p>
+                <p className="gift-hint">{money(CARD_PRICE)} a week, plus {money(GIFT_DELIVERY_PER_WEEK)} a week for delivery anywhere in Manhattan. Each dish serves two to three.</p>
               </fieldset>
 
               <fieldset className="gift-group">
@@ -269,6 +269,7 @@ export default function GiftPage() {
               <div className="gift-total">
                 <div><span>{form.weeks}-week package</span><span>{money(price.listPrice)}</span></div>
                 {price.savings > 0 && <div className="gift-total-save"><span>Holiday savings</span><span>−{money(price.savings)}</span></div>}
+                <div><span>Delivery ({money(GIFT_DELIVERY_PER_WEEK)} a week, anywhere in Manhattan)</span><span>{money(price.delivery)}</span></div>
                 {price.tax > 0 && <div><span>NY sales tax{price.taxedWeeks < price.weeks ? ` (${price.taxedWeeks} of ${price.weeks} weeks, from January 1)` : ''}</span><span>${price.tax.toFixed(2)}</span></div>}
                 <div className="gift-total-due"><span>Total today</span><span>${price.total.toFixed(2)}</span></div>
               </div>
