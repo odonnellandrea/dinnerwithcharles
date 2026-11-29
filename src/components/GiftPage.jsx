@@ -11,7 +11,7 @@ import '../styles/landing.css'
 const EMPTY = {
   weeks: 3,
   buyerName: '', buyerEmail: '', buyerPhone: '',
-  recipientName: '', address: '', apartment: '', buildingNotes: '', recipientPhone: '', occasion: '',
+  recipientName: '', recipientEmail: '', address: '', apartment: '', buildingNotes: '', recipientPhone: '', occasion: '',
   allergies: '', firstDelivery: '', giftNote: '', anythingElse: ''
 }
 
@@ -64,6 +64,7 @@ export default function GiftPage() {
     if (!String(form.address).trim()) err.address = 'Please add the delivery address.'
     else if (!looksLikeManhattan(form.address)) err.address = 'We deliver within Manhattan for now. If this address is in Manhattan, please include the ZIP code and we’ll take it from there.'
     need('recipientPhone', 'the recipient’s phone number')
+    if (String(form.recipientEmail).trim() && !isValidEmail(form.recipientEmail)) err.recipientEmail = 'That email address doesn’t look quite right.'
     if (!String(form.allergies).trim()) err.allergies = 'Please tell us about any allergies or dietary needs, or write “none”.'
     if (!form.firstDelivery) err.firstDelivery = 'Please choose the first delivery Monday.'
     return err
@@ -97,6 +98,7 @@ export default function GiftPage() {
       recipient_apartment: form.apartment.trim() || null,
       recipient_building_notes: form.buildingNotes.trim() || null,
       recipient_phone: form.recipientPhone.trim(),
+      recipient_email: form.recipientEmail.trim().toLowerCase() || null,
       allergies: form.allergies.trim(),
       first_delivery: form.firstDelivery,
       gift_note: form.giftNote.trim() || null,
@@ -237,6 +239,7 @@ export default function GiftPage() {
                 {field('apartment', 'Apartment or floor', text('apartment'), { optional: true })}
                 {field('buildingNotes', 'Doorman or building notes', area('buildingNotes', { rows: 2, placeholder: 'Doorman building, leave with front desk, buzzer code…' }), { optional: true })}
                 {field('recipientPhone', 'Their phone', text('recipientPhone', { type: 'tel', inputMode: 'tel' }), { hint: 'So our courier can reach them on delivery day.' })}
+                {field('recipientEmail', 'Their email', text('recipientEmail', { type: 'email', inputMode: 'email', autoComplete: 'off' }), { optional: true, hint: 'We’ll use it to set up their account and send the weekly menu. Leave it blank if you’d rather we ask you first.' })}
                 {field('occasion', 'The occasion', (
                   <select id="gift-occasion" value={form.occasion} onChange={set('occasion')}>
                     <option value="">Choose one, if you like</option>

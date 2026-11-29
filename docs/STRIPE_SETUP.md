@@ -63,8 +63,11 @@ Authority before January and file from the order totals.
 The gift page saves the request to `gift_requests` and opens Stripe Checkout for the package at the
 card price (no discounting; the holiday promotion is switched off in `src/lib/gift.js`), plus a flat $10 a week for delivery anywhere in Manhattan, plus
 NY sales tax on any delivery week from January 1. The same webhook marks the request paid, emails info@ and
-the buyer, and the Gifts tab shows it as Paid. Once the recipient has an approved account, "Link and
-add credit" on the Gifts tab puts one full week's price per week bought onto their account as
-credit; their weekly orders draw it down and confirm with nothing to pay. Set their messenger fee to
-$0 on their customer card while the gift runs. A buyer who backs out of Stripe lands on /gift?pay=…
+the buyer, and the Gifts tab shows it as Paid. If the buyer gave the recipient's email, "Create
+their account and send the welcome" on the Gifts tab (gift-welcome function) makes their sign-in,
+fills their profile from the gift, puts one full week's price per week bought on as credit, and
+emails them a welcome with a set-your-password link; on first sign-in the app asks them to check
+their allergies and tastes (users.intake_pending). Without an email, link an existing approved
+account with the picker instead. Their weekly orders draw the credit down and confirm with nothing
+to pay. Set their messenger fee to $0 on their customer card while the gift runs. A buyer who backs out of Stripe lands on /gift?pay=…
 with a Finish payment button; their request shows as "Not paid" on the Gifts tab.

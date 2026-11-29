@@ -8,6 +8,7 @@ import GuestHeader from './GuestHeader'
 import AwayDates from './AwayDates'
 import { formatRange, isAwayOn } from '../lib/awayDates'
 import StayInTouchPrompt from './StayInTouchPrompt'
+import IntakePrompt from './IntakePrompt'
 import { TIME_SLOTS, serializeWindows, formatWindows } from '../lib/deliveryWindows'
 import { priceOrder, EXTRA_ENTREE_PRICE, EXTRA_SALAD_PRICE, CARD_SURCHARGE, messengerFeeFor, pricingFor, TAX_LABEL, taxRateFor } from '../lib/pricing'
 import { normalizeCode, formatCents } from '../lib/referral'
@@ -67,6 +68,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
   const [reheatDate, setReheatDate] = useState(null)
   // One-time opt-in ask for customers who joined before the choices existed
   const [prefsPrompt, setPrefsPrompt] = useState(null) // null | { phone, smsOptIn }
+  const [intakeProfile, setIntakeProfile] = useState(null) // the profile, while users.intake_pending is set (a gift recipient's first visit)
   // From the users profile; the sign-in account itself carries no name
   const [profileName, setProfileName] = useState('')
   // Outside the walking range: orders come by Uber messenger and the fee is added
@@ -243,6 +245,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
     setMessengerFee(messengerFeeFor(data))
     setPricing(pricingFor(data))
     if (data?.pay_by) setPayBy(data.pay_by === 'card' ? 'card' : 'zelle')
+    setIntakeProfile(data?.intake_pending === true ? data : null)
     // Ask once about email/text updates. Needs the notification_prefs_set_at column
     // (20261013_notification_prefs_set_at.sql); without it the prompt could never be dismissed.
     if (!error && data && 'notification_prefs_set_at' in data && !data.notification_prefs_set_at) {
@@ -686,6 +689,11 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
       </div>
     </div>
   )
+
+  // An account we made for them (a gift): check allergies and tastes before anything else
+  if (intakeProfile && screen === 'menu') {
+    return page(<IntakePrompt user={user} profile={intakeProfile} onDone={() => { setIntakeProfile(null); checkNotificationPrefs() }} />)
+  }
 
   // Shown once, before the menu; it records itself as asked when it appears
   if (prefsPrompt && screen === 'menu') {

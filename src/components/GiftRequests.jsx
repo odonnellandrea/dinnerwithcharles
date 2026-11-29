@@ -16,6 +16,22 @@ export default function GiftRequests({ requests, customers = [], loading, error,
   // The gift becomes credit on the recipient's account: one full week's price per week bought, so it
   // covers their weekly order whichever way they'd normally pay. Delivery is included in a gift, so
   // set their messenger fee to $0 on their card while it runs.
+  // One tap: their sign-in, profile, credit and welcome email, all from the gift
+  const [welcoming, setWelcoming] = useState({})
+  const createAccount = async (r) => {
+    if (!window.confirm(`Create an account for ${r.recipient_name} at ${r.recipient_email}, put ${r.package_weeks} weeks of credit on it, and email them the welcome?`)) return
+    setWelcoming(w => ({ ...w, [r.id]: true }))
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      const res = await fetch('/.netlify/functions/gift-welcome', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` }, body: JSON.stringify({ id: r.id }) })
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) { alert(body.error || `Could not create the account (${res.status})`); return }
+      alert(`Done. ${r.recipient_name}'s account is ready and the welcome email is on its way to ${body.email}. Remember to set their messenger fee to $0 if they're outside the walking range.`)
+      onChanged()
+    } catch (err) { alert('Could not create the account: ' + err.message) }
+    finally { setWelcoming(w => ({ ...w, [r.id]: false })) }
+  }
+
   const linkToCustomer = async (r) => {
     const email = linking[r.id]
     if (!email) { alert('Choose the recipient’s account first.'); return }
@@ -97,6 +113,7 @@ export default function GiftRequests({ requests, customers = [], loading, error,
                 {line('Address', [r.recipient_address, r.recipient_apartment].filter(Boolean).join(', '))}
                 {line('Building', r.recipient_building_notes)}
                 {line('Phone', <a href={`tel:${r.recipient_phone}`} style={{ color: 'var(--a-green)' }}>{r.recipient_phone}</a>)}
+                {line('Email', r.recipient_email ? <a href={`mailto:${r.recipient_email}`} style={{ color: 'var(--a-green)' }}>{r.recipient_email}</a> : null)}
               </div>
             </div>
             <div style={{ marginTop: '12px', padding: '10px 12px', background: 'var(--a-warn-bg)', border: '1px solid var(--a-warn-border)' }}>
@@ -106,9 +123,16 @@ export default function GiftRequests({ requests, customers = [], loading, error,
             {r.gift_note && <p style={{ margin: '12px 0 0 0', fontSize: '14px', color: 'var(--a-ink)', lineHeight: 1.6 }}><span style={{ color: 'var(--a-muted)' }}>Gift card note:</span> <em>“{r.gift_note}”</em></p>}
             {r.anything_else && <p style={{ margin: '8px 0 0 0', fontSize: '14px', color: 'var(--a-ink)', lineHeight: 1.6 }}><span style={{ color: 'var(--a-muted)' }}>Anything else:</span> {r.anything_else}</p>}
 
-            {r.paid_at && !r.linked_email && (
+            {r.paid_at && !r.linked_email && r.recipient_email && (
               <div style={{ marginTop: '14px', padding: '12px', border: '1px solid var(--a-green)', background: 'var(--a-cream)' }}>
-                <p style={{ margin: '0 0 8px 0', fontSize: '13px', color: 'var(--a-ink)', lineHeight: 1.5 }}><strong>Link to the recipient’s account.</strong> Once {r.recipient_name} has signed up and you’ve approved them, choose them here. The gift goes on as {r.package_weeks} weeks of credit, and set their messenger fee to $0 while it runs (the buyer has paid $10 a week for delivery).</p>
+                <p style={{ margin: '0 0 8px 0', fontSize: '13px', color: 'var(--a-ink)', lineHeight: 1.5 }}><strong>Create their account.</strong> One tap makes {r.recipient_name}’s sign-in at {r.recipient_email}, fills their profile from this gift (address, phone, allergies), puts {r.package_weeks} weeks on as credit, and emails them a welcome with a link to set their password. On first sign-in they’re asked to check their allergies and tastes.</p>
+                <button onClick={() => createAccount(r)} disabled={welcoming[r.id]} style={{ padding: '9px 16px', background: 'var(--a-green)', color: 'var(--a-cream)', border: 'none', cursor: welcoming[r.id] ? 'wait' : 'pointer', fontSize: '13px', fontWeight: '600', fontFamily: 'inherit' }}>{welcoming[r.id] ? 'Setting up…' : 'Create their account and send the welcome'}</button>
+                <p style={{ margin: '10px 0 0 0', fontSize: '12px', color: 'var(--a-muted)' }}>Already a customer under another email? Use the picker below instead.</p>
+              </div>
+            )}
+            {r.paid_at && !r.linked_email && (
+              <div style={{ marginTop: '10px', padding: '12px', border: '1px solid var(--a-border)', background: 'var(--a-surface)' }}>
+                <p style={{ margin: '0 0 8px 0', fontSize: '13px', color: 'var(--a-ink)', lineHeight: 1.5 }}><strong>{r.recipient_email ? 'Or link an existing account.' : 'Link to the recipient’s account.'}</strong> {r.recipient_email ? '' : 'The buyer didn’t give their email. '}Once {r.recipient_name} has an approved account, choose it here. The gift goes on as {r.package_weeks} weeks of credit, and set their messenger fee to $0 while it runs (the buyer has paid $10 a week for delivery).</p>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                   <select value={linking[r.id] || ''} onChange={e => setLinking(l => ({ ...l, [r.id]: e.target.value }))} style={{ flex: 1, minWidth: '200px', padding: '8px 10px', border: '1px solid var(--a-border)', background: 'var(--a-surface)', color: 'var(--a-ink)', fontSize: '13px', fontFamily: 'inherit' }}>
                     <option value="">Choose their account…</option>

@@ -346,7 +346,7 @@ export function giftRequestEmail({ request: r, siteUrl, paid = null }) {
     ['Occasion', r.occasion],
     ['First delivery', giftDateLabel(r.first_delivery)],
     ['From', `${r.buyer_name} · ${r.buyer_email} · ${r.buyer_phone}`],
-    ['For', `${r.recipient_name} · ${r.recipient_phone}`],
+    ['For', `${r.recipient_name} · ${r.recipient_phone}${r.recipient_email ? ` · ${r.recipient_email}` : ''}`],
     ['Address', [r.recipient_address, r.recipient_apartment].filter(Boolean).join(', ')],
     ['Building', r.recipient_building_notes],
     ['Allergies and dietary needs', r.allergies],
@@ -389,6 +389,27 @@ export function giftReceivedEmail({ request: r, siteUrl, paid = null }) {
   return {
     subject: paid ? `Your gift for ${r.recipient_name} is confirmed` : `Your gift for ${r.recipient_name}: we have your request`,
     html: layout({ siteUrl, preheader: paid ? `Paid and confirmed. We’ll be in touch shortly.` : `We’ll be in touch shortly to confirm the details and arrange payment.`, body })
+  }
+}
+
+// To the recipient of a gift, once the admin has made their account: who gave it, what it is,
+// and a link that signs them in to set a password
+export function giftWelcomeEmail({ gift: g, profile, link, siteUrl }) {
+  const name = (profile?.first_name || String(g.recipient_name || '').split(/\s+/)[0] || '').trim()
+  const giver = String(g.buyer_name || '').trim().split(/\s+/)[0] || 'A friend'
+  const body = `
+    ${eyebrow('A gift for you')}
+    <h1 style="margin:0 0 20px 0;font-size:28px;line-height:1.25;font-weight:600;color:${GREEN};">${greet('Welcome to the table', name)}</h1>
+    <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;">${escapeHtml(g.buyer_name)} has given you <strong style="color:${GREEN};">${g.package_weeks} weeks of Dinner with Charles</strong>: three entrées and two sides each week, cooked from scratch by our kitchen and delivered to your door on Monday, starting ${escapeHtml(giftDateLabel(g.first_delivery))}.</p>
+    ${g.gift_note ? `<blockquote style="margin:0 0 24px 0;padding:16px 20px;border-left:3px solid ${GOLD};background:${CREAM};font-size:16px;line-height:1.7;color:#333333;font-style:italic;">“${escapeHtml(g.gift_note)}”<br><span style="font-style:normal;color:${MUTED};font-size:14px;">— ${escapeHtml(g.buyer_name)}</span></blockquote>` : ''}
+    <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;">We’ve set up your account with the details ${escapeHtml(giver)} gave us. Tap below to choose a password, then take a minute to check your allergies and tastes so we cook around the right things from the first week.</p>
+    <div style="margin:28px 0;">${button(link || siteUrl, 'Set your password and see the menu')}</div>
+    <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;">Each week the new menu arrives by email. Pick your three entrées and two sides by the closing time shown, and the gift covers it: nothing to pay. Anything beyond the package, such as an extra entrée, shows its price before you confirm.</p>
+    <p style="margin:24px 0 0 0;font-size:16px;line-height:1.7;">We can’t wait to cook for you.<br>Andrea, Robert and Charles</p>
+    <p style="margin:32px 0 0 0;font-size:13px;line-height:1.7;color:#999999;">The link above works once. If it has expired, use “Forgot password” on ${escapeHtml(siteUrl.replace(/^https?:\/\//, ''))} with this email address.</p>`
+  return {
+    subject: `${g.buyer_name} has given you ${g.package_weeks} weeks of Dinner with Charles`,
+    html: layout({ siteUrl, preheader: `Three entrées and two sides each Monday, starting ${giftDateLabel(g.first_delivery)}. Set your password to begin.`, body })
   }
 }
 
