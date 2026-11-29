@@ -2,6 +2,11 @@ import Stripe from 'stripe'
 import { Resend } from 'resend'
 import { createClient } from '@supabase/supabase-js'
 import { sendOrderEmails } from '../lib/orderEmails.js'
+import { giftRequestEmail, giftReceivedEmail } from '../emails/templates.js'
+
+const EMAIL_FROM = process.env.EMAIL_FROM || 'Dinner with Charles <onboarding@resend.dev>'
+const EMAIL_REPLY_TO = process.env.EMAIL_REPLY_TO || 'info@dinnerwithcharles.com'
+const NOTIFY_TO = process.env.ADMIN_NOTIFY_EMAIL || 'info@dinnerwithcharles.com'
 
 // Stripe calls this when a Checkout payment finishes. It checks Stripe's signature, records the
 // payment on the order (paid for cards, processing then paid for bank debits), and sends the
@@ -33,6 +38,43 @@ export default async (req) => {
   if (!handled.includes(event.type)) return json(200, { ignored: event.type })
 
   const session = event.data.object
+  const admin = createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
+
+  // A gift from /gift: mark the request paid and send the two emails, once
+  const giftId = session.metadata?.gift_request_id
+  if (giftId) {
+    if (event.type === 'checkout.session.async_payment_failed' || session.payment_status !== 'paid') return json(200, { gift: giftId, ignored: 'not paid' })
+    const { data: gift, error: giftError } = await admin.from('gift_requests').select('*').eq('id', giftId).maybeSingle()
+    if (giftError) return json(500, { error: giftError.message })
+    if (!gift) return json(200, { gift: giftId, ignored: 'no such request' })
+    if (gift.status === 'paid' || gift.paid_at) return json(200, { gift: giftId, status: 'paid', emailed: false })
+    const paidRow = {
+      status: 'paid', paid_at: new Date().toISOString(), amount_cents: session.amount_total ?? gift.amount_cents,
+      stripe_session_id: session.id, stripe_payment_intent: typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id || null,
+      admin_notified_at: new Date().toISOString()
+    }
+    const { error: markError } = await admin.from('gift_requests').update(paidRow).eq('id', giftId)
+    if (markError) { console.error('gift_requests update failed:', markError); return json(500, { error: markError.message }) }
+    let emailed = false
+    if (process.env.RESEND_API_KEY) {
+      try {
+        const siteUrl = process.env.URL || new URL(req.url).origin
+        const resend = new Resend(process.env.RESEND_API_KEY)
+        const paid = { amount: (paidRow.amount_cents || 0) / 100 }
+        const toAdmin = giftRequestEmail({ request: { ...gift, ...paidRow }, siteUrl, paid })
+        const toBuyer = giftReceivedEmail({ request: { ...gift, ...paidRow }, siteUrl, paid })
+        const [a, b] = await Promise.all([
+          resend.emails.send({ from: EMAIL_FROM, to: NOTIFY_TO, replyTo: gift.buyer_email, subject: toAdmin.subject, html: toAdmin.html }),
+          resend.emails.send({ from: EMAIL_FROM, to: gift.buyer_email, replyTo: EMAIL_REPLY_TO, subject: toBuyer.subject, html: toBuyer.html })
+        ])
+        if (a.error) console.error('Gift admin email failed:', a.error)
+        if (b.error) console.error('Gift buyer email failed:', b.error)
+        emailed = !a.error || !b.error
+      } catch (err) { console.error('Gift emails failed:', err) }
+    }
+    return json(200, { gift: giftId, status: 'paid', emailed })
+  }
+
   const orderId = session.metadata?.order_id || session.client_reference_id
   if (!orderId) return json(200, { ignored: 'no order on the session' })
   const method = session.metadata?.pay_by === 'bank' ? 'bank' : 'card'
@@ -43,7 +85,6 @@ export default async (req) => {
   if (event.type === 'checkout.session.async_payment_failed') status = 'unpaid'
   else status = session.payment_status === 'paid' ? 'paid' : 'processing'
 
-  const admin = createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
   const { data: before } = await admin.from('order_payments').select('status').eq('order_id', orderId).maybeSingle()
   const row = {
     order_id: orderId, email, status, method,

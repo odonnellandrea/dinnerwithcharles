@@ -388,7 +388,11 @@ a.landing-link { text-decoration: none; white-space: nowrap; }
 .gift-package-price s { color: var(--muted); font-weight: 400; margin-right: 6px; }
 .gift-package-price em { display: inline-block; margin-left: 10px; font-style: normal; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); font-weight: 600; }
 
-.gift-submit { margin-top: 32px; }
+.gift-total { margin-top: 28px; border: 1px solid var(--border); background: #fff; padding: 18px 22px; }
+.gift-total > div { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; font-size: 15px; color: var(--muted); }
+.gift-total .gift-total-save { color: var(--green); }
+.gift-total .gift-total-due { margin-top: 6px; padding-top: 14px; border-top: 2px solid var(--gold); font-size: 18px; font-weight: 700; color: var(--green); }
+.gift-submit { margin-top: 20px; }
 .gift-submit .landing-btn { width: 100%; text-align: center; padding: 18px 32px; }
 .gift-submit p.gift-hint { margin: 16px 0 0 0; text-align: center; }
 
@@ -428,7 +432,8 @@ a.landing-link { text-decoration: none; white-space: nowrap; }
 }
 
 @media (prefers-color-scheme: dark) {
-  .gift-hero, .gift-group, .gift-thanks, .gift-package.is-active, .gift p.gift-error--big { background: var(--surface); }
+  .gift-hero, .gift-group, .gift-thanks, .gift-package.is-active, .gift p.gift-error--big, .gift-total { background: var(--surface); }
+  .gift-total .gift-total-due, .gift-total .gift-total-save { color: var(--fg); }
   .gift-promo, .gift-field input, .gift-field textarea, .gift-field select, .gift-package { background: var(--bg); color: var(--fg); }
   .gift-hero p.gift-delivery-line, .gift-promo li, .gift-field label, .gift-package-name, .gift-package-price, .gift-group--important legend { color: var(--fg); }
   .gift-promo li span:last-child, .gift-thanks p { color: var(--fg); }

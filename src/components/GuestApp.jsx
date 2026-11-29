@@ -520,13 +520,15 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
         }
         // Remember how they like to pay (their own row)
         supabase.from('users').update({ pay_by: payBy }).eq('id', user.id).then(() => {})
-        if (!pricing.complimentary && (payBy === 'card' || payBy === 'bank')) {
+        const coveredByCredit = !pricing.complimentary && messengerFee <= 0 && (pendingDiscount.newCents + pendingDiscount.creditCents) >= subtotalCents
+        if (!pricing.complimentary && !coveredByCredit && (payBy === 'card' || payBy === 'bank')) {
           // Card or bank: Stripe takes it from here; the webhook confirms the order and sends the email
           const started = await startCheckout(orderId, payBy)
           if (started) return
           // Stripe couldn't start. The order is saved; they can pay from Order History.
           setPayNotice({ kind: 'pay', orderId })
-        } else if (pricing.complimentary) {
+        } else if (pricing.complimentary || coveredByCredit) {
+          // On the house, or a gift credit covers the whole order: confirmed, nothing to pay
           sendConfirmationEmail(orderId)
           alert('✓ Order confirmed!')
         } else {

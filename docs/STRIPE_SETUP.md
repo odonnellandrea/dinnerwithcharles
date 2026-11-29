@@ -57,3 +57,14 @@ Stripe Checkout page all show the same "NY sales tax" line, whether the customer
 Zelle. The rate and start date live in `src/lib/pricing.js` (`TAX_RATE`, `TAX_STARTS`). Stripe Tax
 is not used, so there is nothing to switch on in Stripe; register for the NY Certificate of
 Authority before January and file from the order totals.
+
+## Gift packages (/gift)
+
+The gift page saves the request to `gift_requests` and opens Stripe Checkout for the package at the
+card price less the holiday savings, plus NY sales tax on any delivery week from January 1 (delivery
+is included in a gift, no courier line). The same webhook marks the request paid, emails info@ and
+the buyer, and the Gifts tab shows it as Paid. Once the recipient has an approved account, "Link and
+add credit" on the Gifts tab puts one full week's price per week bought onto their account as
+credit; their weekly orders draw it down and confirm with nothing to pay. Set their messenger fee to
+$0 on their customer card while the gift runs. A buyer who backs out of Stripe lands on /gift?pay=…
+with a Finish payment button; their request shows as "Not paid" on the Gifts tab.

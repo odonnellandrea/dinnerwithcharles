@@ -889,7 +889,7 @@ export default function AdminApp({ onLogout, onOrder }) {
         )}
 
         {screen === 'gifts' && (
-          <GiftRequests requests={giftRequests} loading={giftsLoading} error={giftsError} onChanged={fetchGifts} />
+          <GiftRequests requests={giftRequests} customers={pendingCustomers} loading={giftsLoading} error={giftsError} onChanged={fetchGifts} />
         )}
 
         {screen === 'orders' && (

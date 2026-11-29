@@ -28,6 +28,7 @@ function paymentLine(price, payment) {
   const p = (text) => `<p style="margin:0;font-size:15px;line-height:1.7;color:#333333;">${text}</p>`
   const total = `<strong style="color:${GREEN};">${money(price.total)}</strong>`
   if (price.complimentary) return p('This order is on us. Nothing to pay.')
+  if (price.total <= 0) return p('Covered by your gift credit. Nothing to pay.')
   const m = payment?.method, st = payment?.status
   if (m === 'card' && st === 'paid') return p(`Paid ${total} by card. Thank you.`)
   if (m === 'bank' && st === 'paid') return p(`Paid ${total} by bank transfer. Thank you.`)
@@ -125,7 +126,7 @@ export function orderConfirmationEmail({ rows, siteUrl, messengerFee = 0, discou
     </tr>`
 
   // Nothing is confirmed until it's paid: an unpaid order is "received", a paid one "confirmed"
-  const awaiting = !price.complimentary && payment && payment.status !== 'paid' && payment.status !== 'processing' && payment.status !== 'free'
+  const awaiting = !price.complimentary && price.total > 0 && payment && payment.status !== 'paid' && payment.status !== 'processing' && payment.status !== 'free'
   const body = `
     ${eyebrow(awaiting ? 'Order received' : 'Order confirmed')}
     <h1 style="margin:0 0 20px 0;font-size:28px;line-height:1.25;font-weight:600;color:${GREEN};">${greet(awaiting ? 'We have your order' : 'Thank you', name)}</h1>
@@ -338,9 +339,10 @@ const giftRows = (pairs) => pairs
 const giftPackageLine = (r) => `${r.package_weeks}-week package${Number(r.promo_savings) > 0 ? ` (holiday savings ${money(r.promo_savings)})` : ''}`
 
 // To the admin: a gift request from the gift page
-export function giftRequestEmail({ request: r, siteUrl }) {
+export function giftRequestEmail({ request: r, siteUrl, paid = null }) {
   const rows = giftRows([
     ['Package', giftPackageLine(r)],
+    ['Payment', paid ? `Paid ${money(paid.amount)} by card` : 'Not paid'],
     ['Occasion', r.occasion],
     ['First delivery', giftDateLabel(r.first_delivery)],
     ['From', `${r.buyer_name} · ${r.buyer_email} · ${r.buyer_phone}`],
@@ -355,20 +357,21 @@ export function giftRequestEmail({ request: r, siteUrl }) {
   const body = `
     ${eyebrow('Gift request')}
     <h1 style="margin:0 0 20px 0;font-size:28px;line-height:1.25;font-weight:600;color:${GREEN};">${escapeHtml(r.buyer_name)} would like to gift ${escapeHtml(r.recipient_name)} ${r.package_weeks} weeks.</h1>
-    <p style="margin:0 0 24px 0;font-size:16px;line-height:1.7;">Nothing is paid yet. Reach out to confirm the details and arrange payment, then mark it confirmed on the Gifts tab.</p>
+    <p style="margin:0 0 24px 0;font-size:16px;line-height:1.7;">${paid ? `Paid ${money(paid.amount)} by card. Reach out to ${escapeHtml(r.recipient_name)} to welcome them and set up their account, then link the gift to it on the Gifts tab.` : 'Not paid yet. Reach out to confirm the details and arrange payment, then mark it confirmed on the Gifts tab.'}</p>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid ${BORDER};">${rows}</table>
     <div style="margin:32px 0 0 0;">${button(`${siteUrl}`, 'Open the Gifts tab')}</div>`
   return {
-    subject: `Gift request: ${r.buyer_name} for ${r.recipient_name} (${r.package_weeks} weeks)`,
+    subject: `${paid ? 'Gift paid' : 'Gift request'}: ${r.buyer_name} for ${r.recipient_name} (${r.package_weeks} weeks)`,
     html: layout({ siteUrl, preheader: `${r.buyer_name} would like to gift ${r.package_weeks} weeks of dinners, starting ${giftDateLabel(r.first_delivery)}.`, body })
   }
 }
 
 // To the buyer: we have the request, we'll be in touch to confirm and arrange payment
-export function giftReceivedEmail({ request: r, siteUrl }) {
+export function giftReceivedEmail({ request: r, siteUrl, paid = null }) {
   const name = (r.buyer_name || '').trim().split(/\s+/)[0]
   const rows = giftRows([
     ['Package', giftPackageLine(r)],
+    ...(paid ? [['Paid', `${money(paid.amount)} by card`]] : []),
     ['For', r.recipient_name],
     ['First delivery', giftDateLabel(r.first_delivery)],
     ['Delivery address', [r.recipient_address, r.recipient_apartment].filter(Boolean).join(', ')],
@@ -376,16 +379,16 @@ export function giftReceivedEmail({ request: r, siteUrl }) {
     ['Gift card note', r.gift_note]
   ])
   const body = `
-    ${eyebrow('Gift request received')}
+    ${eyebrow(paid ? 'Gift confirmed' : 'Gift request received')}
     <h1 style="margin:0 0 20px 0;font-size:28px;line-height:1.25;font-weight:600;color:${GREEN};">${greet('Thank you', name)}</h1>
-    <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;">What a lovely thing to do for ${escapeHtml(r.recipient_name)}. We have your request and we’ll be in touch shortly to confirm the details and arrange payment. Nothing has been charged.</p>
+    <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;">What a lovely thing to do for ${escapeHtml(r.recipient_name)}. ${paid ? `Your payment of ${money(paid.amount)} is in and the gift is confirmed. We’ll be in touch shortly to confirm the details with you, and we’ll reach out to ${escapeHtml(r.recipient_name)} to welcome them.` : 'We have your request and we’ll be in touch shortly to confirm the details and arrange payment. Nothing has been charged.'}</p>
     <p style="margin:0 0 28px 0;font-size:16px;line-height:1.7;">Here is what you told us, so you can check it over. If anything should change, simply reply to this email.</p>
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid ${BORDER};">${rows}</table>
     <p style="margin:32px 0 0 0;font-size:16px;line-height:1.7;">Each Monday of the package, ${escapeHtml(r.recipient_name)} will receive three entrées and two sides, cooked from scratch that weekend, labeled and ready to reheat, with a guide written for that week’s menu. We’ll write your note by hand and tuck it into the first delivery.</p>
     <p style="margin:24px 0 0 0;font-size:16px;line-height:1.7;">With warm wishes,<br>Andrea, Robert and Charles</p>`
   return {
-    subject: `Your gift for ${r.recipient_name}: we have your request`,
-    html: layout({ siteUrl, preheader: `We’ll be in touch shortly to confirm the details and arrange payment.`, body })
+    subject: paid ? `Your gift for ${r.recipient_name} is confirmed` : `Your gift for ${r.recipient_name}: we have your request`,
+    html: layout({ siteUrl, preheader: paid ? `Paid and confirmed. We’ll be in touch shortly.` : `We’ll be in touch shortly to confirm the details and arrange payment.`, body })
   }
 }
 

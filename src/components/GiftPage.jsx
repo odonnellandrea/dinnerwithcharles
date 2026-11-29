@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { CARD_PRICE } from '../lib/pricing'
-import { GIFT_COPY, GIFT_OCCASIONS, readUtm, GIFT_PACKAGES, GIFT_PROMO_ENDS_LABEL, giftPromoActive, giftSavings, giftPackagePrice, giftMondays, giftDateLabel, looksLikeManhattan, isValidEmail } from '../lib/gift'
+import { GIFT_COPY, GIFT_OCCASIONS, readUtm, giftTotal, GIFT_PACKAGES, GIFT_PROMO_ENDS_LABEL, giftPromoActive, giftSavings, giftPackagePrice, giftMondays, giftDateLabel, looksLikeManhattan, isValidEmail } from '../lib/gift'
 import '../styles/landing.css'
 
 // dinnerwithcharles.com/gift: the holiday gift page the Instagram and Facebook ads land on.
-// No sign-in. The request is saved to gift_requests (insert only; the visitor can't read it back)
-// and the notify-gift function emails the admin and the buyer.
+// No sign-in. The request is saved to gift_requests (insert only; the visitor can't read it back),
+// then Stripe Checkout takes the payment; the stripe-webhook marks it paid and emails us and the buyer.
 
 const EMPTY = {
   weeks: 3,
@@ -32,8 +32,20 @@ export default function GiftPage() {
   }, [])
   const [errors, setErrors] = useState({})
   const [sending, setSending] = useState(false)
-  const [done, setDone] = useState(false)
   const [failed, setFailed] = useState('')
+  // Back from Stripe: ?paid=<id> (done) or ?pay=<id> (they backed out; offer to try again)
+  const [done, setDone] = useState(() => !!new URLSearchParams(window.location.search).get('paid'))
+  const [unpaidId, setUnpaidId] = useState(() => new URLSearchParams(window.location.search).get('pay') || '')
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('paid')) {
+      try { if (typeof window.fbq === 'function') window.fbq('track', 'Purchase', { currency: 'USD', value: Number(sessionStorage.getItem('dwc_gift_total') || 0) }) } catch { /* tracking never blocks the page */ }
+      window.history.replaceState(null, '', '/gift')
+    } else if (params.get('pay')) {
+      window.history.replaceState(null, '', '/gift')
+    }
+  }, [])
+  const price = giftTotal(form.weeks, form.firstDelivery, giftSavings(form.weeks))
 
   const set = (field) => (e) => {
     const value = e?.target ? e.target.value : e
@@ -97,14 +109,27 @@ export default function GiftPage() {
       setSending(false)
       return
     }
-    // Emails to us and to the buyer. Best effort: the request is saved and on the admin page either way.
-    fetch('/.netlify/functions/notify-gift', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })
-      .catch(err => console.error('Gift emails failed:', err))
-    // Facebook Pixel: a lead, once the request is in (the Pixel snippet lives in index.html)
-    try { if (typeof window.fbq === 'function') window.fbq('track', 'Lead', { content_name: `Gift ${form.weeks}-week package` }) } catch { /* tracking never blocks the thank-you */ }
+    // Facebook Pixel: a lead the moment the request is saved; the purchase fires when they come back paid
+    try { if (typeof window.fbq === 'function') window.fbq('track', 'Lead', { content_name: `Gift ${form.weeks}-week package` }) } catch { /* tracking never blocks the flow */ }
+    try { sessionStorage.setItem('dwc_gift_total', String(price.total)) } catch { /* fine without it */ }
+    await startPayment(id)
+  }
+
+  // Stripe Checkout for a saved request. On success Stripe sends them back to /gift?paid=<id>.
+  const startPayment = async (id) => {
+    setSending(true); setFailed('')
+    try {
+      const res = await fetch('/.netlify/functions/gift-checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.url) throw new Error(data.error || 'Could not start the payment')
+      window.location.assign(data.url)
+      return
+    } catch (err) {
+      console.error('Gift payment failed to start:', err)
+      setUnpaidId(id)
+      setFailed(`Your request is saved, but we couldn’t open the payment page (${err.message}). Please try again, or write to us at info@dinnerwithcharles.com and we’ll arrange it personally.`)
+    }
     setSending(false)
-    setDone(true)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   const field = (name, label, input, { hint, optional } = {}) => (
@@ -155,18 +180,26 @@ export default function GiftPage() {
         <div className="landing-wrap">
           {done ? (
             <div className="gift-thanks">
-              <p className="landing-eyebrow">Request received</p>
+              <p className="landing-eyebrow">Gift confirmed</p>
               <h2>Thank you.</h2>
-              <p>We’ll be in touch shortly to confirm the details and arrange payment.</p>
-              <p className="gift-thanks-sub">A copy of your request is on its way to {form.buyerEmail.trim()}. If anything changes in the meantime, write to us at <a href="mailto:info@dinnerwithcharles.com">info@dinnerwithcharles.com</a>.</p>
+              <p>Your payment is in and the gift is on. We’ll be in touch shortly to confirm the details with you and to welcome them.</p>
+              <p className="gift-thanks-sub">A receipt and a copy of the details are on their way to your email. If anything should change, write to us at <a href="mailto:info@dinnerwithcharles.com">info@dinnerwithcharles.com</a>.</p>
               <a className="landing-btn landing-btn--outline" href="/">Back to Dinner with Charles</a>
+            </div>
+          ) : unpaidId && !failed ? (
+            <div className="gift-thanks">
+              <p className="landing-eyebrow">One step left</p>
+              <h2>Your request is saved.</h2>
+              <p>The payment didn’t go through, so the gift isn’t confirmed yet. You can finish it now, and nothing is charged until Stripe says the payment is complete.</p>
+              <button type="button" className="landing-btn" disabled={sending} onClick={() => startPayment(unpaidId)}>{sending ? 'Opening payment…' : 'Finish payment'}</button>
+              <p className="gift-thanks-sub" style={{ marginTop: '20px' }}>Rather settle another way? Write to us at <a href="mailto:info@dinnerwithcharles.com">info@dinnerwithcharles.com</a> and we’ll arrange it personally.</p>
             </div>
           ) : (
             <form className="gift-form" onSubmit={submit} noValidate>
               <div className="gift-form-head">
                 <p className="landing-eyebrow">Request a gift</p>
                 <h2>Tell us who it’s for.</h2>
-                <p>Share a few details and we’ll be in touch to confirm everything and arrange payment. Nothing is charged today.</p>
+                <p>Share a few details, then pay securely by card on the next screen. We’ll be in touch to confirm everything with you and to welcome them.</p>
               </div>
 
               <fieldset className="gift-group">
@@ -187,7 +220,7 @@ export default function GiftPage() {
                     )
                   })}
                 </div>
-                <p className="gift-hint">{money(CARD_PRICE)} a week, plus tax. Each dish serves two to three.</p>
+                <p className="gift-hint">{money(CARD_PRICE)} a week. Delivery anywhere in Manhattan is included. Each dish serves two to three.</p>
               </fieldset>
 
               <fieldset className="gift-group">
@@ -233,9 +266,15 @@ export default function GiftPage() {
               </fieldset>
 
               {failed && <p className="gift-error gift-error--big" role="alert">{failed}</p>}
+              <div className="gift-total">
+                <div><span>{form.weeks}-week package</span><span>{money(price.listPrice)}</span></div>
+                {price.savings > 0 && <div className="gift-total-save"><span>Holiday savings</span><span>−{money(price.savings)}</span></div>}
+                {price.tax > 0 && <div><span>NY sales tax{price.taxedWeeks < price.weeks ? ` (${price.taxedWeeks} of ${price.weeks} weeks, from January 1)` : ''}</span><span>${price.tax.toFixed(2)}</span></div>}
+                <div className="gift-total-due"><span>Total today</span><span>${price.total.toFixed(2)}</span></div>
+              </div>
               <div className="gift-submit">
-                <button type="submit" className="landing-btn" disabled={sending}>{sending ? 'Sending…' : 'Send gift request'}</button>
-                <p className="gift-hint">We’ll be in touch shortly to confirm the details and arrange payment. <span className="gift-required">*</span> Required</p>
+                <button type="submit" className="landing-btn" disabled={sending}>{sending ? 'Opening payment…' : 'Continue to payment'}</button>
+                <p className="gift-hint">Paid securely by card through Stripe. Apple Pay and Google Pay work too. <span className="gift-required">*</span> Required</p>
               </div>
             </form>
           )}
