@@ -153,6 +153,7 @@ export default function GiftPage() {
           <a href="/" className="landing-logo" aria-label="Dinner with Charles home"><img src="/Gold Horizontal Logo.png" alt="Dinner with Charles" /></a>
           <div className="landing-header-actions">
             <a className="landing-link" href="/">Home</a>
+            <a className="landing-link gift-header-menu" href="/menus">Sample menus</a>
             <a className="landing-link" href="/">For yourself</a>
           </div>
         </div>

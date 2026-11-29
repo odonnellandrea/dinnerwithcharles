@@ -31,6 +31,7 @@ export default function LandingPage({ onSignIn, onJoin }) {
         <div className="landing-wrap">
           <a href="/" className="landing-logo" aria-label="Dinner with Charles home"><img src="/Gold Horizontal Logo.png" alt="Dinner with Charles" /></a>
           <div className="landing-header-actions">
+            <a className="landing-link landing-link--menus" href="/menus">Sample menus</a>
             <a className="landing-link" href="/gift">Gift a package</a>
             <button className="landing-link" onClick={onSignIn}>Sign In</button>
             <button className="landing-btn" onClick={onJoin}>Request to Join</button>
@@ -102,7 +103,7 @@ export default function LandingPage({ onSignIn, onJoin }) {
           <p className="landing-eyebrow">The menu</p>
           <h2>Inspired by where we’ve traveled and what we love to eat.</h2>
           <p>
-            Menus change every week, from Japanese beef curry to rigatoni alla Norma, so there’s always
+            Menus change every week, from <a href="/menus#japan">Japanese beef curry</a> to <a href="/menus#autumn-classics">chicken Parmesan</a> and <a href="/menus#peppercorn-and-portugal">Portuguese salt cod fritters</a>, so there’s always
             something new to look forward to.
           </p>
           <a className="landing-btn landing-btn--light" href="/menus">See sample menus</a>
