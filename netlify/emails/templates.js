@@ -365,7 +365,7 @@ export function giftRequestEmail({ request: r, siteUrl, paid = null }) {
     ['Address', [r.recipient_address, r.recipient_apartment].filter(Boolean).join(', ')],
     ['Building', r.recipient_building_notes],
     ['Allergies and dietary needs', r.allergies],
-    ['Gift card note', r.gift_note],
+    ['Their note', r.gift_note],
     ['Anything else', r.anything_else],
     ['Came from', [r.utm_source, r.utm_medium, r.utm_campaign, r.utm_content].filter(Boolean).join(' · ')]
   ])

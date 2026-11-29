@@ -120,7 +120,7 @@ export default function GiftRequests({ requests, customers = [], loading, error,
               <p style={{ margin: 0, fontSize: '14px', color: 'var(--a-warn-ink)', lineHeight: 1.5 }}><strong>Allergies and dietary needs:</strong> {r.allergies || 'none given'}</p>
             </div>
             {(r.utm_source || r.utm_campaign || r.utm_content) && <p style={{ margin: '10px 0 0 0', fontSize: '12px', color: 'var(--a-muted)' }}>Came from: {[r.utm_source, r.utm_medium, r.utm_campaign, r.utm_content].filter(Boolean).join(' · ')}</p>}
-            {r.gift_note && <p style={{ margin: '12px 0 0 0', fontSize: '14px', color: 'var(--a-ink)', lineHeight: 1.6 }}><span style={{ color: 'var(--a-muted)' }}>Gift card note:</span> <em>“{r.gift_note}”</em></p>}
+            {r.gift_note && <p style={{ margin: '12px 0 0 0', fontSize: '14px', color: 'var(--a-ink)', lineHeight: 1.6 }}><span style={{ color: 'var(--a-muted)' }}>Your note:</span> <em>“{r.gift_note}”</em></p>}
             {r.anything_else && <p style={{ margin: '8px 0 0 0', fontSize: '14px', color: 'var(--a-ink)', lineHeight: 1.6 }}><span style={{ color: 'var(--a-muted)' }}>Anything else:</span> {r.anything_else}</p>}
 
             {r.paid_at && !r.linked_email && r.recipient_email && (

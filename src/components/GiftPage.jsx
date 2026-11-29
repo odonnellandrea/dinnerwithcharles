@@ -265,7 +265,7 @@ export default function GiftPage() {
 
               <fieldset className="gift-group">
                 <legend>A personal touch</legend>
-                {field('giftNote', 'A note for the gift card', area('giftNote', { rows: 3, placeholder: 'We’ll write it out by hand and tuck it into the first delivery.' }), { optional: true })}
+                {field('giftNote', 'A personal note for them', area('giftNote', { rows: 3, placeholder: 'We’ll write it out by hand and tuck it into the first delivery.' }), { optional: true })}
                 {field('anythingElse', 'Anything else we should know', area('anythingElse', { rows: 3 }), { optional: true })}
               </fieldset>
 
