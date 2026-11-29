@@ -468,7 +468,7 @@ export default function SignupApp({ onBack, resubmitFor, onResubmitted }) {
           {step === 3 && (
             <div>
               <div style={{ marginBottom: '16px', padding: '12px', background: 'var(--a-cream)', borderRadius: '6px', fontSize: '13px', color: 'var(--a-muted)', lineHeight: '1.5' }}>
-                We take your family's dietary needs seriously and will do our very best to accommodate allergies and restrictions. As a small kitchen operation, we're unable to safely accommodate families with severe food allergies at this time.
+                We take your family's dietary needs seriously. We do our best to accommodate every allergy and restriction. In some severe cases we may not be able to, and we’ll let you know before anything is cooked.
               </div>
               <textarea placeholder="Allergies" value={formData.allergies} onChange={(e) => updateField('allergies', e.target.value)} style={{ width: '100%', padding: '12px', marginBottom: '12px', border: '1px solid var(--a-border)', borderRadius: '6px', boxSizing: 'border-box', minHeight: '80px' }} />
               <textarea placeholder="Health restrictions" value={formData.healthRestrictions} onChange={(e) => updateField('healthRestrictions', e.target.value)} style={{ width: '100%', padding: '12px', marginBottom: '12px', border: '1px solid var(--a-border)', borderRadius: '6px', boxSizing: 'border-box', minHeight: '80px' }} />

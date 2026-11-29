@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase'
 // from the join form, prefilled with what the buyer told us, so the kitchen cooks around the right
 // things from the first week. Saving clears users.intake_pending.
 const QUESTIONS = [
-  ['allergies', 'Allergies', 'Anything anyone in the household must not eat.', true],
+  ['allergies', 'Allergies', 'Anything anyone in the household must not eat. We do our best to accommodate every allergy and restriction. In some severe cases we may not be able to, and we’ll let you know before anything is cooked.', true],
   ['health_restrictions', 'Health restrictions', 'Low sodium, pregnancy, diabetes, anything we should cook around.', false],
   ['preference_restrictions', 'Things you’d rather not eat', 'Vegetarian, no shellfish, no lamb…', false],
   ['protein_preferences', 'Proteins you love', '', false],

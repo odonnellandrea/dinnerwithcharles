@@ -16,6 +16,7 @@ const EMPTY = {
 }
 
 const money = (n) => `$${Number(n).toLocaleString('en-US')}`
+const NOTE_ALLERGIES = 'We do our best to accommodate every allergy and restriction. In some severe cases we may not be able to, and we’ll let you know before anything is cooked.'
 
 export default function GiftPage() {
   const promo = giftPromoActive()
@@ -250,7 +251,7 @@ export default function GiftPage() {
 
               <fieldset className="gift-group gift-group--important">
                 <legend>Allergies and dietary needs</legend>
-                {field('allergies', 'Allergies and dietary needs of their household', area('allergies', { rows: 4, placeholder: 'Any allergies, intolerances or foods to avoid. If there are none, please write “none”.' }))}
+                {field('allergies', 'Allergies and dietary needs of their household', area('allergies', { rows: 4, placeholder: 'Any allergies, intolerances or foods to avoid. If there are none, please write “none”.' }), { hint: NOTE_ALLERGIES })}
               </fieldset>
 
               <fieldset className="gift-group">
