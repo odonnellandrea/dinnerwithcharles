@@ -5,10 +5,11 @@ import { CARD_PRICE } from './pricing.js'
 // The offer ends at 11:59 PM Eastern on December 5, 2026. After that the page stays up without it.
 export const GIFT_PROMO_ENDS = '2026-12-05T23:59:59-05:00'
 export const GIFT_PROMO_ENDS_LABEL = 'December 5'
+// Savings run $5, $6 and $7 a week, always under the loyal customers' 10-week pack ($7 a week)
 export const GIFT_PACKAGES = [
-  { weeks: 2, savings: 15 },
-  { weeks: 3, savings: 25 },
-  { weeks: 4, savings: 40 }
+  { weeks: 2, savings: 10 },
+  { weeks: 3, savings: 18 },
+  { weeks: 4, savings: 28 }
 ]
 // First Monday a gift can start
 export const GIFT_FIRST_MONDAY = '2026-12-07'
