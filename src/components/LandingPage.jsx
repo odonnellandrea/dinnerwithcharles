@@ -57,6 +57,7 @@ export default function LandingPage({ onSignIn, onJoin }) {
               <a className="landing-btn landing-btn--outline" href="/gift">Gift a package</a>
               <button className="landing-link landing-hero-signin" onClick={onSignIn}>Sign In</button>
             </div>
+            <p className="landing-hero-menus">Curious what a week looks like? <a href="/menus">See sample menus</a>.</p>
           </div>
           <img className="landing-hero-photo" src="/images/roast-chicken-wide.jpg" alt="Sliced roast chicken with mustard sauce, baby potatoes and carrots on a burgundy plate" />
         </div>

@@ -125,6 +125,8 @@ a.landing-link { text-decoration: none; white-space: nowrap; }
   max-width: 520px;
 }
 .landing-hero-actions { display: flex; flex-wrap: wrap; gap: 16px; }
+.landing-hero p.landing-hero-menus { margin: 18px 0 0; font-size: 15px; color: var(--muted); max-width: none; }
+.landing-hero p.landing-hero-menus a { color: var(--green); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .landing-capacity { margin: 18px 0 0 !important; font-size: 14px !important; line-height: 1.6 !important; color: var(--muted) !important; max-width: 480px; }
 .landing-hero-photo {
   width: 100%;
@@ -340,6 +342,7 @@ a.landing-link { text-decoration: none; white-space: nowrap; }
   }
   .landing h1, .landing h2, .landing h3 { color: var(--fg); }
   .landing-header, .landing-footer { background: var(--bar); }
+  .landing-hero p.landing-hero-menus a { color: var(--fg); }
   .landing-section--white, .landing-join, .landing-price-card { background: var(--surface); }
   .landing-join h2, .landing-price, .landing-price-card p.landing-price-serves, .landing-price-list span:last-child { color: var(--fg); }
   .landing-link { color: var(--fg); }
