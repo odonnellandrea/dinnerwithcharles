@@ -410,7 +410,7 @@ export function giftReceivedEmail({ request: r, siteUrl, paid = null }) {
     ${eyebrow('All set')}
     <h1 style="margin:0 0 20px 0;font-size:28px;line-height:1.25;font-weight:600;color:${GREEN};">${greet('Thank you', name)}</h1>
     <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;">What a lovely thing to do for ${who}. Your payment of <strong style="color:${GREEN};">${money(paid.amount)}</strong> is in, and ${who}’s ${weeks} of dinners are all set.</p>
-    <p style="margin:0 0 8px 0;font-size:16px;line-height:1.7;">We’ll reach out to ${who} to welcome them and set everything up. You don’t need to do a thing. Here is everything you told us; if anything should change, simply reply to this email.</p>
+    <p style="margin:0 0 8px 0;font-size:16px;line-height:1.7;">We’ll reach out to ${who} to welcome them and set everything up. You don’t need to do a thing. If you’d like to make any special requests or place the orders for your recipient, please let us know. Here is everything you told us; if anything should change, simply reply to this email.</p>
     ${details}
     ${r.gift_note ? `<p style="margin:28px 0 0 0;font-size:13px;letter-spacing:0.16em;text-transform:uppercase;color:${GOLD};font-weight:600;">Your note, written by hand into the first delivery</p>${giftNoteBlock(r)}` : ''}
     <p style="margin:32px 0 0 0;font-size:16px;line-height:1.7;">Each Monday, ${who} will receive three entrées and two sides, cooked from scratch that weekend, labeled and ready to reheat, with a guide written for that week’s menu. The weeks are theirs to use within ${GIFT_USE_WITHIN} of the first delivery.</p>

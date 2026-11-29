@@ -186,6 +186,7 @@ export default function GiftPage() {
               <p className="landing-eyebrow">Gift confirmed</p>
               <h2>Thank you.</h2>
               <p>Your payment is in and their dinners are all set. We’ll reach out to them to welcome them and set everything up; you don’t need to do a thing.</p>
+              <p>If you’d like to make any special requests or place the orders for your recipient, please let us know.</p>
               <p className="gift-thanks-sub">A receipt and a copy of the details are on their way to your email. If anything should change, write to us at <a href="mailto:info@dinnerwithcharles.com">info@dinnerwithcharles.com</a>.</p>
               <a className="landing-btn landing-btn--outline" href="/">Back to Dinner with Charles</a>
             </div>
