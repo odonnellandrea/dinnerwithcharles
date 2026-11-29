@@ -90,6 +90,9 @@ export default function AdminApp({ onLogout, onOrder }) {
       fetchOrders()
     } else if (screen === 'approvals') {
       fetchPendingCustomers()
+    } else if (screen === 'gifts') {
+      fetchGifts()
+      fetchPendingCustomers() // the Link to customer picker needs the accounts
     } else if (screen === 'menu') {
       initializeMenu()
     }
