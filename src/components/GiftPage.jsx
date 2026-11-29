@@ -154,6 +154,7 @@ export default function GiftPage() {
           <div className="landing-header-actions">
             <a className="landing-link" href="/">Home</a>
             <a className="landing-link" href="/menu">This week’s menu</a>
+            <a className="landing-link" href="/?join=1">Request to Join</a>
           </div>
         </div>
       </header>
@@ -176,6 +177,7 @@ export default function GiftPage() {
             </div>
           )}
           <p className="gift-delivery-line">Delivered Monday anywhere in Manhattan.</p>
+          <p className="gift-self">Looking for your own table? <a href="/?join=1">Request to join</a> and we’ll be in touch, or <a href="/menu">see this week’s menu</a>.</p>
         </div>
       </section>
 
@@ -284,6 +286,18 @@ export default function GiftPage() {
               </div>
             </form>
           )}
+        </div>
+      </section>
+
+      <section className="gift-self-block">
+        <div className="landing-wrap">
+          <p className="landing-eyebrow">For your own table</p>
+          <h2>Rather have it yourself?</h2>
+          <p>Weekly Kitchen is the same food, every Monday: three entrées and two sides for your household, chosen from a new menu each week. Tell us a little about your family and we’ll be in touch.</p>
+          <div className="gift-self-actions">
+            <a className="landing-btn" href="/?join=1">Request to Join</a>
+            <a className="landing-btn landing-btn--outline" href="/menu">See this week’s menu</a>
+          </div>
         </div>
       </section>
 

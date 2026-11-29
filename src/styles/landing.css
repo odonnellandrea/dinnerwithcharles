@@ -362,6 +362,13 @@ a.landing-link { text-decoration: none; white-space: nowrap; }
 .gift-promo li span:last-child { color: var(--ink); font-weight: 500; }
 .gift-promo p.gift-promo-ends { margin: 16px 0 0 0; font-size: 14px; color: var(--muted); font-style: italic; }
 
+.gift-hero p.gift-self { margin: 14px 0 0 0; font-size: 14px; color: var(--muted); }
+.gift-hero p.gift-self a { color: var(--green); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.gift-self-block { background: #fff; border-top: 1px solid var(--border); padding: 72px 0; text-align: center; }
+.gift-self-block .landing-wrap { max-width: 640px; }
+.gift-self-block h2 { font-size: clamp(26px, 3.5vw, 36px); line-height: 1.2; margin-bottom: 14px; }
+.gift-self-block p:not(.landing-eyebrow) { margin: 0 0 28px 0; font-size: 16px; line-height: 1.7; color: var(--muted); }
+.gift-self-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
 .gift-form-section { padding: 72px 0 104px; }
 .gift-form-section .landing-wrap { max-width: 760px; }
 .gift-form-head { margin-bottom: 40px; }
@@ -440,10 +447,13 @@ a.landing-link { text-decoration: none; white-space: nowrap; }
   .gift-package-desc { flex-basis: 100%; order: 3; }
   .gift-thanks { padding: 40px 22px; }
   .landing-header-actions .landing-link { font-size: 13px; }
+  .landing-header-actions { gap: 12px; }
+  .gift-self-actions .landing-btn { flex: 1 1 100%; text-align: center; }
 }
 
 @media (prefers-color-scheme: dark) {
-  .gift-hero, .gift-group, .gift-thanks, .gift-package.is-active, .gift p.gift-error--big, .gift-total { background: var(--surface); }
+  .gift-hero, .gift-group, .gift-thanks, .gift-package.is-active, .gift p.gift-error--big, .gift-total, .gift-self-block { background: var(--surface); }
+  .gift-hero p.gift-self a { color: var(--fg); }
   .gift-total .gift-total-due, .gift-total .gift-total-save { color: var(--fg); }
   .gift-promo, .gift-field input, .gift-field textarea, .gift-field select, .gift-package { background: var(--bg); color: var(--fg); }
   .gift-hero p.gift-delivery-line, .gift-promo li, .gift-field label, .gift-package-name, .gift-package-price, .gift-group--important legend { color: var(--fg); }
