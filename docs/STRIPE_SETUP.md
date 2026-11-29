@@ -61,7 +61,7 @@ Authority before January and file from the order totals.
 ## Gift packages (/gift)
 
 The gift page saves the request to `gift_requests` and opens Stripe Checkout for the package at the
-card price less the holiday savings, plus a flat $10 a week for delivery anywhere in Manhattan, plus
+card price (no discounting; the holiday promotion is switched off in `src/lib/gift.js`), plus a flat $10 a week for delivery anywhere in Manhattan, plus
 NY sales tax on any delivery week from January 1. The same webhook marks the request paid, emails info@ and
 the buyer, and the Gifts tab shows it as Paid. Once the recipient has an approved account, "Link and
 add credit" on the Gifts tab puts one full week's price per week bought onto their account as

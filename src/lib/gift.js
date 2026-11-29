@@ -5,11 +5,13 @@ import { CARD_PRICE, TAX_RATE, TAX_STARTS } from './pricing.js'
 // The offer ends at 11:59 PM Eastern on December 5, 2026. After that the page stays up without it.
 export const GIFT_PROMO_ENDS = '2026-12-05T23:59:59-05:00'
 export const GIFT_PROMO_ENDS_LABEL = 'December 5'
-// Savings run $5, $6 and $7 a week, always under the loyal customers' 10-week pack ($7 a week)
+// No discounting on gifts. The savings and the promotion box stay wired up but switched off, so a
+// future offer is a matter of setting GIFT_PROMO_ENABLED and the savings below.
+export const GIFT_PROMO_ENABLED = false
 export const GIFT_PACKAGES = [
-  { weeks: 2, savings: 10 },
-  { weeks: 3, savings: 18 },
-  { weeks: 4, savings: 28 }
+  { weeks: 2, savings: 0 },
+  { weeks: 3, savings: 0 },
+  { weeks: 4, savings: 0 }
 ]
 // First Monday a gift can start
 export const GIFT_FIRST_MONDAY = '2026-12-07'
@@ -37,7 +39,7 @@ export function readUtm(search = window.location.search) {
   } catch { return fromUrl }
 }
 
-export const giftPromoActive = (now = Date.now()) => now <= Date.parse(GIFT_PROMO_ENDS)
+export const giftPromoActive = (now = Date.now()) => GIFT_PROMO_ENABLED && now <= Date.parse(GIFT_PROMO_ENDS)
 export const giftSavings = (weeks, now = Date.now()) =>
   giftPromoActive(now) ? (GIFT_PACKAGES.find(p => p.weeks === Number(weeks))?.savings || 0) : 0
 export const giftPackagePrice = (weeks) => Number(weeks) * CARD_PRICE
