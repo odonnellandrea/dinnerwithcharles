@@ -202,7 +202,7 @@ export default function GiftPage() {
               <div className="gift-form-head">
                 <p className="landing-eyebrow">Request a gift</p>
                 <h2>Tell us who it’s for.</h2>
-                <p>Share a few details, then pay securely by card on the next screen. We’ll be in touch to confirm everything with you and to welcome them.</p>
+                <p>Share a few details, then pay securely by card on the next screen. We’ll reach out to them to welcome them and set everything up.</p>
               </div>
 
               <fieldset className="gift-group">
