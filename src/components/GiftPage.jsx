@@ -41,6 +41,7 @@ export default function GiftPage() {
     const params = new URLSearchParams(window.location.search)
     if (params.get('paid')) {
       try { if (typeof window.fbq === 'function') window.fbq('track', 'Purchase', { currency: 'USD', value: Number(sessionStorage.getItem('dwc_gift_total') || 0) }) } catch { /* tracking never blocks the page */ }
+      try { (window.dataLayer = window.dataLayer || []).push({ event: 'purchase', ecommerce: { currency: 'USD', value: Number(sessionStorage.getItem('dwc_gift_total') || 0), items: [{ item_name: 'Gift package', item_category: 'gift' }] } }) } catch { /* same */ }
       window.history.replaceState(null, '', '/gift')
     } else if (params.get('pay')) {
       window.history.replaceState(null, '', '/gift')
@@ -114,6 +115,7 @@ export default function GiftPage() {
     }
     // Facebook Pixel: a lead the moment the request is saved; the purchase fires when they come back paid
     try { if (typeof window.fbq === 'function') window.fbq('track', 'Lead', { content_name: `Gift ${form.weeks}-week package` }) } catch { /* tracking never blocks the flow */ }
+    try { (window.dataLayer = window.dataLayer || []).push({ event: 'gift_lead', package_weeks: Number(form.weeks), value: price.total, currency: 'USD' }) } catch { /* same */ }
     try { sessionStorage.setItem('dwc_gift_total', String(price.total)) } catch { /* fine without it */ }
     await startPayment(id)
   }
