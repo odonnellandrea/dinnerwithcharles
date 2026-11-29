@@ -28,7 +28,7 @@ export default function GiftPage() {
     const prevTitle = document.title
     const meta = document.querySelector('meta[name="description"]'); const prevDesc = meta?.getAttribute('content')
     document.title = 'Gift a Package of Chef-Cooked Dinners in Manhattan | Dinner with Charles'
-    meta?.setAttribute('content', 'Give 2, 3 or 4 weeks of chef-cooked dinners, delivered every Monday anywhere in Manhattan. For new parents, busy seasons, or anyone who loves good food.')
+    meta?.setAttribute('content', 'Give 1, 2, 3 or 4 weeks of chef-cooked dinners, delivered every Monday anywhere in Manhattan. For new parents, busy seasons, or anyone who loves good food.')
     return () => { document.title = prevTitle; if (prevDesc != null) meta?.setAttribute('content', prevDesc) }
   }, [])
   const [errors, setErrors] = useState({})
@@ -214,8 +214,8 @@ export default function GiftPage() {
                     const active = Number(form.weeks) === p.weeks
                     return (
                       <button type="button" key={p.weeks} role="radio" aria-checked={active} className={`gift-package${active ? ' is-active' : ''}`} onClick={() => set('weeks')(p.weeks)}>
-                        <span className="gift-package-name">{p.weeks} weeks</span>
-                        <span className="gift-package-desc">{p.weeks} Monday deliveries, each with 3 entrées and 2 sides</span>
+                        <span className="gift-package-name">{p.weeks} week{p.weeks === 1 ? '' : 's'}</span>
+                        <span className="gift-package-desc">{p.weeks === 1 ? 'One Monday delivery of 3 entrées and 2 sides' : `${p.weeks} Monday deliveries, each with 3 entrées and 2 sides`}</span>
                         <span className="gift-package-price">
                           {savings > 0 ? <><s>{money(price)}</s> {money(price - savings)}<em>save {money(savings)}</em></> : money(price)}
                         </span>

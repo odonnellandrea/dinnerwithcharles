@@ -5,7 +5,7 @@ alter table public.gift_requests drop constraint if exists gift_requests_occasio
 alter table public.gift_requests alter column occasion drop not null;
 alter table public.gift_requests alter column occasion drop default;
 alter table public.gift_requests drop constraint if exists gift_requests_package_weeks_check;
-alter table public.gift_requests add constraint gift_requests_package_weeks_check check (package_weeks in (2, 3, 4));
+alter table public.gift_requests add constraint gift_requests_package_weeks_check check (package_weeks in (1, 2, 3, 4));
 alter table public.gift_requests add column if not exists utm_source text;
 alter table public.gift_requests add column if not exists utm_medium text;
 alter table public.gift_requests add column if not exists utm_campaign text;

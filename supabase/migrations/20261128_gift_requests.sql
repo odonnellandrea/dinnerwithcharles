@@ -8,7 +8,7 @@ create table if not exists public.gift_requests (
   created_at timestamptz not null default now(),
   status text not null default 'new' check (status in ('new', 'contacted', 'confirmed', 'declined')),
   occasion text,                                        -- optional: New baby, Expecting, A busy season, A difficult time, Just because, Other
-  package_weeks integer not null check (package_weeks in (2, 3, 4)),
+  package_weeks integer not null check (package_weeks in (1, 2, 3, 4)),
   promo_savings numeric(8,2) not null default 0,       -- the holiday savings in force when they asked (0 after the offer ends)
   buyer_name text not null,
   buyer_email text not null,

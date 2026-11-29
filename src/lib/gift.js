@@ -9,6 +9,7 @@ export const GIFT_PROMO_ENDS_LABEL = 'December 5'
 // future offer is a matter of setting GIFT_PROMO_ENABLED and the savings below.
 export const GIFT_PROMO_ENABLED = false
 export const GIFT_PACKAGES = [
+  { weeks: 1, savings: 0 },
   { weeks: 2, savings: 0 },
   { weeks: 3, savings: 0 },
   { weeks: 4, savings: 0 }
