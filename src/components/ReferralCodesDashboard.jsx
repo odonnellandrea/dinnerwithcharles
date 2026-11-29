@@ -5,7 +5,8 @@ import { normalizeCode, formatCents } from '../lib/referral'
 const KINDS = {
   referral: { label: 'Referral', hint: 'A customer shares it. A friend gets money off, and the customer earns credit.', newDollars: 10, ownerDollars: 10 },
   promo: { label: 'Promo', hint: 'A discount for anyone who has it, such as a flyer or event.', newDollars: 10, ownerDollars: 0 },
-  business: { label: 'Business', hint: 'Someone from a company signs up with it, and the company earns a larger credit to order for the team.', newDollars: 0, ownerDollars: 100 }
+  business: { label: 'Business', hint: 'Someone from a company signs up with it, and the company earns a larger credit to order for the team.', newDollars: 0, ownerDollars: 100 },
+  loyalty: { label: 'Loyalty (one customer)', hint: 'A personal thank-you for an existing customer. Only their account can use it, and it takes the amount off every order while it runs.', newDollars: 0, ownerDollars: 0, perOrderDollars: 7 }
 }
 
 // No 0/O or 1/I, so a code read out loud or off a flyer isn't mistyped
@@ -24,7 +25,7 @@ export default function ReferralCodesDashboard() {
   const [discounts, setDiscounts] = useState([])
   const [credits, setCredits] = useState([])
   const [status, setStatus] = useState('Loading...')
-  const [form, setForm] = useState({ code: '', kind: 'referral', label: '', owner: '', newDollars: '10', ownerDollars: '10', maxUses: '', expires: '' })
+  const [form, setForm] = useState({ code: '', kind: 'referral', label: '', owner: '', newDollars: '10', ownerDollars: '10', maxUses: '', expires: '', forEmail: '', perOrderDollars: '7' })
   const [creditForm, setCreditForm] = useState({ email: '', dollars: '', note: '' })
   const [saving, setSaving] = useState(false)
 
@@ -57,21 +58,24 @@ export default function ReferralCodesDashboard() {
     const code = normalizeCode(form.code)
     if (!/^[A-Z0-9_-]{3,30}$/.test(code)) { alert('The code needs 3 to 30 letters or numbers, with no spaces.'); return }
     if (codes.some(c => c.code.toUpperCase() === code)) { alert('That code already exists.'); return }
-    if (form.ownerDollars && toCents(form.ownerDollars) > 0 && !form.owner.trim()) { alert('Add the email of the person or business who earns the credit, or set their credit to 0.'); return }
+    if (form.kind === 'loyalty' && !form.forEmail.trim()) { alert('Choose the customer this code is for.'); return }
+    if (form.kind !== 'loyalty' && form.ownerDollars && toCents(form.ownerDollars) > 0 && !form.owner.trim()) { alert('Add the email of the person or business who earns the credit, or set their credit to 0.'); return }
     setSaving(true)
     const { error } = await supabase.from('referral_codes').insert({
       code,
       kind: form.kind,
       label: form.label.trim(),
-      owner_email: form.owner.trim().toLowerCase() || null,
-      new_customer_discount_cents: toCents(form.newDollars),
-      owner_credit_cents: toCents(form.ownerDollars),
+      owner_email: form.kind === 'loyalty' ? null : form.owner.trim().toLowerCase() || null,
+      new_customer_discount_cents: form.kind === 'loyalty' ? 0 : toCents(form.newDollars),
+      owner_credit_cents: form.kind === 'loyalty' ? 0 : toCents(form.ownerDollars),
+      for_email: form.kind === 'loyalty' ? form.forEmail.trim().toLowerCase() : null,
+      per_order_discount_cents: form.kind === 'loyalty' ? toCents(form.perOrderDollars) : 0,
       max_uses: form.maxUses ? parseInt(form.maxUses, 10) : null,
       expires_at: form.expires ? new Date(`${form.expires}T23:59:59`).toISOString() : null
     })
     setSaving(false)
     if (error) { alert('Could not create the code: ' + error.message); return }
-    setForm(f => ({ ...f, code: '', label: '', owner: '', maxUses: '', expires: '' }))
+    setForm(f => ({ ...f, code: '', label: '', owner: '', maxUses: '', expires: '', forEmail: '' }))
     await load()
   }
 
@@ -145,14 +149,31 @@ export default function ReferralCodesDashboard() {
         <label style={label}>Note for yourself</label>
         <input value={form.label} onChange={(e) => setField('label', e.target.value)} placeholder="e.g. Jiaqi's code, or Fall flyer" style={field} />
 
-        <label style={label}>New customer gets ($ off their first order)</label>
-        <input value={form.newDollars} onChange={(e) => setField('newDollars', e.target.value)} inputMode="decimal" style={field} />
+        {form.kind === 'loyalty' ? (
+          <>
+            <label style={label}>For which customer?</label>
+            <select value={form.forEmail} onChange={(e) => setField('forEmail', e.target.value)} style={field}>
+              <option value="">Choose their account…</option>
+              {users.filter(u => u.email && u.approval_status === 'approved').slice().sort((a, b) => String(a.first_name || a.email).localeCompare(String(b.first_name || b.email))).map(u => (
+                <option key={u.id} value={u.email}>{[u.first_name, u.last_name].filter(Boolean).join(' ') || u.email} · {u.email}</option>
+              ))}
+            </select>
+            <label style={label}>$ off every order</label>
+            <input value={form.perOrderDollars} onChange={(e) => setField('perOrderDollars', e.target.value)} inputMode="decimal" style={field} />
+            <p style={{ margin: '6px 0 0', fontSize: '12px', color: 'var(--a-faint)' }}>They type the code once in the "Have a code?" box at checkout. After that it comes off every order until you pause it or it expires.</p>
+          </>
+        ) : (
+          <>
+            <label style={label}>New customer gets ($ off their first order)</label>
+            <input value={form.newDollars} onChange={(e) => setField('newDollars', e.target.value)} inputMode="decimal" style={field} />
 
-        <label style={label}>Who earns credit when someone uses it? (email)</label>
-        <input value={form.owner} onChange={(e) => setField('owner', e.target.value)} placeholder="Leave blank for none" type="email" style={field} />
+            <label style={label}>Who earns credit when someone uses it? (email)</label>
+            <input value={form.owner} onChange={(e) => setField('owner', e.target.value)} placeholder="Leave blank for none" type="email" style={field} />
 
-        <label style={label}>Credit they earn ($ off their next order)</label>
-        <input value={form.ownerDollars} onChange={(e) => setField('ownerDollars', e.target.value)} inputMode="decimal" style={field} />
+            <label style={label}>Credit they earn ($ off their next order)</label>
+            <input value={form.ownerDollars} onChange={(e) => setField('ownerDollars', e.target.value)} inputMode="decimal" style={field} />
+          </>
+        )}
 
         <div style={{ display: 'flex', gap: '12px' }}>
           <div style={{ flex: 1 }}>
@@ -187,13 +208,13 @@ export default function ReferralCodesDashboard() {
               </div>
               {code.label && <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--a-muted)' }}>{code.label}</p>}
               <p style={{ margin: '6px 0 0', fontSize: '13px', color: 'var(--a-muted)', lineHeight: 1.6 }}>
-                New customer: {formatCents(code.new_customer_discount_cents)} off
+                {code.kind === 'loyalty' ? <>For {code.for_email}: {formatCents(code.per_order_discount_cents)} off every order{users.some(u => String(u.loyalty_code || '').toUpperCase() === code.code.toUpperCase()) ? ' · on their account' : ' · not entered yet'}</> : <>New customer: {formatCents(code.new_customer_discount_cents)} off</>}
                 {code.owner_credit_cents > 0 && <> · {code.owner_email || 'owner'} earns {formatCents(code.owner_credit_cents)} credit</>}
                 {code.max_uses != null && <> · limit {code.max_uses}</>}
                 {code.expires_at && <> · expires {new Date(code.expires_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</>}
               </p>
               <p style={{ margin: '6px 0 0', fontSize: '13px', color: 'var(--a-ink)' }}>
-                Joined with it: <strong>{joined.length}</strong> · Discounts given: <strong>{formatCents(given)}</strong>
+                {code.kind === 'loyalty' ? <>Taken off orders so far: <strong>{formatCents(discounts.filter(d => d.kind === 'loyalty' && String(d.code || '').toUpperCase() === code.code.toUpperCase()).reduce((n, d) => n + Number(d.amount_cents || 0), 0))}</strong></> : <>Joined with it: <strong>{joined.length}</strong> · Discounts given: <strong>{formatCents(given)}</strong></>}
               </p>
               {joined.length > 0 && (
                 <p style={{ margin: '4px 0 0', fontSize: '12px', color: 'var(--a-faint)', lineHeight: 1.6 }}>

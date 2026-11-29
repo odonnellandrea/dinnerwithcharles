@@ -43,7 +43,7 @@ const formatCloseDatetime = (iso) => {
 
 // The "Have a code?" box at checkout is hidden until referral codes are being handed out.
 // Codes entered on the join form still apply on their own.
-const CHECKOUT_CODES = false
+const CHECKOUT_CODES = true
 
 export default function GuestApp({ user, onLogout, onAdmin }) {
   const [screen, setScreen] = useState('menu')
@@ -81,7 +81,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
   const [awayRanges, setAwayRanges] = useState([]) // their away dates, for "not ordering this week"
   const [skipBusy, setSkipBusy] = useState(false)
   // From the referral_codes migration: { newCents, creditCents } this customer could take off an order
-  const [pendingDiscount, setPendingDiscount] = useState({ newCents: 0, creditCents: 0, hasCode: false })
+  const [pendingDiscount, setPendingDiscount] = useState({ newCents: 0, creditCents: 0, loyaltyCents: 0, loyaltyCode: null, hasCode: false })
   const [checkoutCode, setCheckoutCode] = useState('')
   const [checkoutCodeNote, setCheckoutCodeNote] = useState(null) // { ok, text }
   const [applyingCode, setApplyingCode] = useState(false)
@@ -203,8 +203,8 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
   // What a referral code or earned credit would take off. If the migration isn't run, no discount.
   const fetchPendingDiscount = async () => {
     const { data, error } = await supabase.rpc('my_pending_discount')
-    if (error || !data) { setPendingDiscount({ newCents: 0, creditCents: 0, hasCode: true }); return }
-    setPendingDiscount({ newCents: Number(data.new_customer_cents) || 0, creditCents: Number(data.credit_cents) || 0, hasCode: data.has_code === true })
+    if (error || !data) { setPendingDiscount({ newCents: 0, creditCents: 0, loyaltyCents: 0, loyaltyCode: null, hasCode: true }); return }
+    setPendingDiscount({ newCents: Number(data.new_customer_cents) || 0, creditCents: Number(data.credit_cents) || 0, loyaltyCents: Number(data.loyalty_cents) || 0, loyaltyCode: data.loyalty_code || null, hasCode: data.has_code === true })
   }
 
   // "Have a code?" at checkout, for someone who joined without one
@@ -218,13 +218,14 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
     if (error || !data) { setCheckoutCodeNote({ ok: false, text: "Sorry, we couldn't check that code. Please try again." }); return }
     if (data.ok) {
       setCheckoutCode('')
-      setCheckoutCodeNote({ ok: true, text: data.discount_cents > 0 ? `✓ Code applied: ${formatCents(data.discount_cents)} off this order.` : '✓ Code applied.' })
+      setCheckoutCodeNote({ ok: true, text: data.loyalty_cents > 0 ? `✓ Code applied: ${formatCents(data.loyalty_cents)} off every order, for as long as it runs.` : data.discount_cents > 0 ? `✓ Code applied: ${formatCents(data.discount_cents)} off this order.` : '✓ Code applied.' })
       await fetchPendingDiscount()
       return
     }
     const reasons = {
       already_has_code: 'You already have a code on your account.',
       own_code: "That's your own code. Share it with a friend instead.",
+      not_yours: 'That code belongs to another account.',
       invalid: "We don't recognise that code, or it's no longer available."
     }
     setCheckoutCodeNote({ ok: false, text: reasons[data.reason] || "We couldn't use that code." })
@@ -514,13 +515,13 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
           addOnsCost: menuItems.addOns.filter(a => selectedAddOns[a.id]).reduce((sum, a) => sum + ((a.price + (a.deposit || 0)) / 100) * selectedAddOns[a.id], 0),
           basePrice: pricing.basePrice
         }).subtotal * 100)
-        if (!pricing.complimentary && pendingDiscount.newCents + pendingDiscount.creditCents > 0) {
+        if (!pricing.complimentary && pendingDiscount.newCents + pendingDiscount.creditCents + pendingDiscount.loyaltyCents > 0) {
           const { error: redeemError } = await supabase.rpc('redeem_discounts', { oid: orderId, subtotal_cents: subtotalCents })
           if (redeemError) console.error('Could not apply the referral discount:', redeemError)
         }
         // Remember how they like to pay (their own row)
         supabase.from('users').update({ pay_by: payBy }).eq('id', user.id).then(() => {})
-        const coveredByCredit = !pricing.complimentary && messengerFee <= 0 && (pendingDiscount.newCents + pendingDiscount.creditCents) >= subtotalCents
+        const coveredByCredit = !pricing.complimentary && messengerFee <= 0 && (pendingDiscount.newCents + pendingDiscount.creditCents + pendingDiscount.loyaltyCents) >= subtotalCents
         if (!pricing.complimentary && !coveredByCredit && (payBy === 'card' || payBy === 'bank')) {
           // Card or bank: Stripe takes it from here; the webhook confirms the order and sends the email
           const started = await startCheckout(orderId, payBy)
@@ -595,8 +596,9 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
     const foodOnly = priceOrder({ entreeCount: totalEntrees, saladCount: totalSalads, addOnsCost: addOnsBase + depositCost, basePrice: pricing.basePrice })
     // Code discount first, then credit, neither past what the food costs
     const codeOff = Math.min(pendingDiscount.newCents / 100, foodOnly.subtotal)
-    const creditOff = Math.min(pendingDiscount.creditCents / 100, foodOnly.subtotal - codeOff)
-    const { extraEntrees, extraSalads, entreeUpcharge, saladUpcharge, listPrice, cashDiscount, tax, total: grandTotal } = priceOrder({ entreeCount: totalEntrees, saladCount: totalSalads, addOnsCost: addOnsBase + depositCost, messengerFee, discount: codeOff + creditOff, basePrice: pricing.basePrice, complimentary: pricing.complimentary, deliveryDate, payBy })
+    const loyaltyOff = Math.min(pendingDiscount.loyaltyCents / 100, foodOnly.subtotal - codeOff)
+    const creditOff = Math.min(pendingDiscount.creditCents / 100, foodOnly.subtotal - codeOff - loyaltyOff)
+    const { extraEntrees, extraSalads, entreeUpcharge, saladUpcharge, listPrice, cashDiscount, tax, total: grandTotal } = priceOrder({ entreeCount: totalEntrees, saladCount: totalSalads, addOnsCost: addOnsBase + depositCost, messengerFee, discount: codeOff + loyaltyOff + creditOff, basePrice: pricing.basePrice, complimentary: pricing.complimentary, deliveryDate, payBy })
 
     return (
       <div>
@@ -618,6 +620,9 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
         )}
         {codeOff > 0 && (
           <p style={{ margin: '4px 0', fontSize: '13px', color: 'var(--a-green)' }}>Referral code: −${codeOff.toFixed(2)}</p>
+        )}
+        {loyaltyOff > 0 && (
+          <p style={{ margin: '4px 0', fontSize: '13px', color: 'var(--a-green)' }}>Your code{pendingDiscount.loyaltyCode ? ` (${pendingDiscount.loyaltyCode})` : ''}: −${loyaltyOff.toFixed(2)}</p>
         )}
         {creditOff > 0 && (
           <p style={{ margin: '4px 0', fontSize: '13px', color: 'var(--a-green)' }}>Credit: −${creditOff.toFixed(2)}</p>

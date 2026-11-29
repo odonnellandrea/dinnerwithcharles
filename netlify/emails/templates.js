@@ -98,7 +98,7 @@ const ITEM_GROUPS = [
 // rows: the Orders rows for one order_id (one row per item)
 // payment: { method: card|bank|zelle|cash, status: paid|processing|unpaid|free, instructions } decides the
 // price (card costs more) and the Payment box (paid, processing, or how to pay)
-export function orderConfirmationEmail({ rows, siteUrl, messengerFee = 0, discount = 0, basePrice, complimentary = false, payment = null }) {
+export function orderConfirmationEmail({ rows, siteUrl, messengerFee = 0, discount = 0, discountLabel = 'Referral discount', basePrice, complimentary = false, payment = null }) {
   const first = rows[0]
   const name = firstName(first.customer_name)
   const deliveryDate = formatDeliveryDate(first.delivery_date)
@@ -164,7 +164,7 @@ export function orderConfirmationEmail({ rows, siteUrl, messengerFee = 0, discou
       ${price.entreeUpcharge > 0 ? priceRow(`Extra entrées (${price.extraEntrees})`, price.entreeUpcharge) : ''}
       ${price.saladUpcharge > 0 ? priceRow(`Extra sides (${price.extraSalads})`, price.saladUpcharge) : ''}
       ${price.addOnsCost > 0 ? priceRow('Add-ons', price.addOnsCost) : ''}
-      ${price.discount > 0 ? priceRow('Referral discount', -price.discount) : ''}
+      ${price.discount > 0 ? priceRow(discountLabel, -price.discount) : ''}
       ${price.messengerFee > 0 ? priceRow('Messenger delivery (estimate, at cost)', price.messengerFee) : ''}
       ${price.tax > 0 ? priceRow(TAX_LABEL, price.tax) : ''}
       ${price.complimentary ? priceRow('Complimentary', -(price.subtotal - price.discount + price.messengerFee)) : ''}

@@ -185,7 +185,8 @@ export default async (req) => {
     const messengerFee = messengerFeeFor(profile)
     // Referral discounts taken off this order (redeem_discounts runs just before this email is sent).
     // If the table isn't there yet, there is simply no discount to show.
-    const { data: discounts } = await supabase.from('order_discounts').select('amount_cents, code').eq('order_id', orderId)
+    const { data: discounts } = await supabase.from('order_discounts').select('amount_cents, code, kind').eq('order_id', orderId)
+    const discountLabel = (discounts || []).some(d => d.kind === 'loyalty') ? ((discounts || []).every(d => d.kind === 'loyalty') ? 'Your code' : 'Your code and credit') : 'Referral discount'
     const discount = (discounts || []).reduce((n, d) => n + Number(d.amount_cents || 0), 0) / 100
     const discountCodes = [...new Set((discounts || []).map(d => d.code).filter(Boolean))]
     const { basePrice, complimentary } = pricingFor(profile)
@@ -203,7 +204,7 @@ export default async (req) => {
       payRow = { method, status: 'unpaid' }
     }
     const payment = { method: payRow?.method || profile?.pay_by || null, status: payRow?.status || 'unpaid', instructions: process.env.PAYMENT_INSTRUCTIONS || '' }
-    message = orderConfirmationEmail({ rows, siteUrl, messengerFee, discount, basePrice, complimentary, payment })
+    message = orderConfirmationEmail({ rows, siteUrl, messengerFee, discount, discountLabel, basePrice, complimentary, payment })
     adminNotice = { rows, profile: profile || {}, messengerFee, discount, discountCodes, basePrice, complimentary }
   } else if (type === 'reheat_link') {
     if (!isAdminEmail(user.email)) return json(403, { error: 'Admin only' })
