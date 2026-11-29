@@ -447,7 +447,8 @@ a.landing-link { text-decoration: none; white-space: nowrap; }
   .gift-package-desc { flex-basis: 100%; order: 3; }
   .gift-thanks { padding: 40px 22px; }
   .landing-header-actions .landing-link { font-size: 13px; }
-  .landing-header-actions { gap: 12px; }
+  .landing-header-actions { gap: 14px; }
+  .gift-header-menu { display: none; }
   .gift-self-actions .landing-btn { flex: 1 1 100%; text-align: center; }
 }
 
