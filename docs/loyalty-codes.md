@@ -2,7 +2,7 @@
 
 Created 2026-11-29. Each code is tied to one account: only that customer, signed in, can apply it.
 They type it once in the "Have a code?" box on the order review screen; after that $7 comes off
-every order automatically until the code is paused or expires (Codes tab).
+every order automatically until the code is paused or expires. All 31 expire at the end of June 30, 2027 (Codes tab).
 
 | Customer | Code |
 |---|---|
