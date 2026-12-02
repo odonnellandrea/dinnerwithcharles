@@ -267,9 +267,6 @@ export function menuLiveEmail({ profile, settings, siteUrl, menu = null }) {
   const closes = formatCloseTime(settings.order_close_datetime)
   // The sheet's intro rows: this week's notes, paragraph by paragraph (blank lines split them)
   const notes = (menu?.intro || []).flatMap(t => String(t).split(/\n\s*\n/)).map(t => t.trim()).filter(Boolean)
-  const dishList = (title, items) => items?.length ? `
-      <p style="margin:24px 0 8px 0;font-family:${FONT};font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:${GOLD};font-weight:600;">${title}</p>
-      ${items.map(d => `<p style="margin:0 0 10px 0;font-size:15px;line-height:1.5;color:#333333;"><strong style="color:${GREEN};">${escapeHtml(d.name)}</strong>${d.sides ? `<br><span style="font-size:13px;color:${MUTED};">${escapeHtml(d.sides)}</span>` : ''}</p>`).join('')}` : ''
 
   const body = `
     ${eyebrow("This week's menu")}
@@ -287,8 +284,6 @@ export function menuLiveEmail({ profile, settings, siteUrl, menu = null }) {
         <strong style="color:${GREEN};">Delivery ${deliveryDate}.</strong>${closes ? ` Orders close ${closes}.` : ''}
       </td></tr>
     </table>
-    ${dishList('Entrées · pick three', menu?.entrees)}
-    ${dishList('Sides · pick two', menu?.salads)}
     <div style="margin:32px 0 0 0;">
       ${button(siteUrl, 'See the menu and order')}
     </div>
