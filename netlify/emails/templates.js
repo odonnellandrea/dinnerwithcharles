@@ -272,7 +272,6 @@ export function menuLiveEmail({ profile, settings, siteUrl, menu = null }) {
   const body = `
     ${eyebrow("This week's menu")}
     <h1 style="margin:0 0 20px 0;font-size:28px;line-height:1.25;font-weight:600;color:${GREEN};">${greet('This week’s menu is ready for you', name)}</h1>
-    <p style="margin:0;font-size:16px;line-height:1.7;">We’ve just put next week’s dishes up on the site and we think you’ll like them.</p>
     ${notes.length ? `
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 0 0;">
       <tr><td style="background:${CREAM};border-left:3px solid ${GOLD};padding:18px 22px;font-family:${FONT};">
