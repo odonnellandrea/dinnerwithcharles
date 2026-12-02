@@ -71,3 +71,13 @@ their allergies and tastes (users.intake_pending). Without an email, link an exi
 account with the picker instead. Their weekly orders draw the credit down and confirm with nothing
 to pay. Set their messenger fee to $0 on their customer card while the gift runs. A buyer who backs out of Stripe lands on /gift?pay=…
 with a Finish payment button; their request shows as "Not paid" on the Gifts tab.
+
+## Zelle receipts, matched automatically
+
+Chase emails info@ for every Zelle received. The Gmail script in `docs/zelle-forwarder.gs` (set up once
+at script.google.com, runs every 10 minutes) posts each one to the zelle-received function with a
+shared secret (`ZELLE_WEBHOOK_SECRET` in Netlify and in the script). The function finds the one order
+waiting on Zelle or cash that fits, by the account name in the memo or the sender's name plus the
+amount, marks it paid and sends the confirmation. A receipt it can't place shows on This Week under
+"Zelle received, not yet matched", where you pick the order (or set it aside). Every receipt is kept
+in `zelle_receipts`, once per Chase transaction number.

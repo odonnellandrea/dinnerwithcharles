@@ -35,6 +35,8 @@ export default function ThisWeek({ onOpenOrders }) {
   const [error, setError] = useState('')
   const [fullNotes, setFullNotes] = useState(false)
   const [payments, setPayments] = useState({}) // order_id -> order_payments row
+  const [receipts, setReceipts] = useState([]) // Zelle receipts the site couldn't match to an order
+  const [receiptPick, setReceiptPick] = useState({}) // receipt id -> order_id chosen in the picker
 
   // The live delivery date if one is open, else the coming Monday
   useEffect(() => {
@@ -50,13 +52,15 @@ export default function ThisWeek({ onOpenOrders }) {
   const load = async () => {
     setLoading(true)
     setError('')
-    const [ordersRes, peopleRes, awayRes, payRes, discountRes] = await Promise.all([
+    const [ordersRes, peopleRes, awayRes, payRes, discountRes, receiptRes] = await Promise.all([
       supabase.from('Orders').select('*').eq('delivery_date', deliveryDate).neq('status', 'cancelled'),
       supabase.from('users').select('*').eq('approval_status', 'approved'),
       supabase.from('away_dates').select('*').lte('starts_on', deliveryDate).gte('ends_on', deliveryDate),
       supabase.from('order_payments').select('*'),
-      supabase.from('order_discounts').select('order_id, amount_cents')
+      supabase.from('order_discounts').select('order_id, amount_cents'),
+      supabase.from('zelle_receipts').select('*').eq('status', 'unmatched').order('created_at', { ascending: false })
     ])
+    setReceipts(receiptRes.error ? [] : (receiptRes.data || []))
     if (ordersRes.error || peopleRes.error) { setError((ordersRes.error || peopleRes.error).message); setLoading(false); return }
     const people = peopleRes.data || []
     const byEmail = Object.fromEntries(people.map(p => [String(p.email).toLowerCase(), p]))
@@ -121,6 +125,23 @@ export default function ThisWeek({ onOpenOrders }) {
   const payOf = (o) => payments[o.order_id]?.status || o.pay
   const methodOf = (o) => ({ card: 'card', bank: 'bank', zelle: 'Zelle', cash: 'cash' }[payments[o.order_id]?.method] || '')
   const paidOn = (o) => payments[o.order_id]?.paid_at
+  // A Zelle the site couldn't place: the admin picks the order it paid for (which marks it paid and
+  // sends the confirmation), or sets it aside
+  const applyReceipt = async (r) => {
+    const chosen = receiptPick[r.id] || r.possible_order_ids?.[0] || ''
+    const o = ordered.find(x => x.order_id === chosen)
+    if (!o) { alert('Choose the order this payment is for.'); return }
+    await setPayment(o, 'paid', 'zelle')
+    await supabase.from('zelle_receipts').update({ status: 'matched', order_id: o.order_id, note: 'Matched by hand' }).eq('id', r.id)
+    await supabase.from('order_payments').update({ amount_cents: r.amount_cents, note: `Zelle from ${r.sender}${r.memo ? ` · memo "${r.memo}"` : ''} · txn ${r.transaction}` }).eq('order_id', o.order_id)
+    setReceipts(prev => prev.filter(x => x.id !== r.id))
+  }
+  const dismissReceipt = async (r) => {
+    if (!window.confirm(`Set aside the $${(r.amount_cents / 100).toFixed(2)} from ${r.sender}? It won't be matched to an order.`)) return
+    await supabase.from('zelle_receipts').update({ status: 'dismissed' }).eq('id', r.id)
+    setReceipts(prev => prev.filter(x => x.id !== r.id))
+  }
+
   const setPayment = async (o, status, method) => {
     const row = { order_id: o.order_id, email: o.email, status, method: method || payments[o.order_id]?.method || null, amount_cents: status === 'paid' ? Math.round(o.total * 100) : null, paid_at: status === 'paid' ? new Date().toISOString() : null, updated_at: new Date().toISOString() }
     const wasUnpaid = (payments[o.order_id]?.status || 'unpaid') !== 'paid'
@@ -283,6 +304,29 @@ export default function ThisWeek({ onOpenOrders }) {
               </p>
             )}
           </div>
+
+          {receipts.length > 0 && (
+            <div style={{ ...card, border: '1px solid var(--a-green)' }}>
+              <h3 style={{ color: 'var(--a-green)', margin: '0 0 4px 0', fontSize: '16px' }}>Zelle received, not yet matched ({receipts.length})</h3>
+              <p style={{ margin: '0 0 10px 0', fontSize: '12px', color: 'var(--a-muted)' }}>Money that arrived but didn’t line up with one order on its own. Pick the order it pays for and the site marks it paid and sends the confirmation.</p>
+              {receipts.map(r => (
+                <div key={r.id} style={{ padding: '10px 0', borderTop: '1px solid var(--a-hair)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '14px', fontWeight: '600', color: 'var(--a-ink)' }}>${(r.amount_cents / 100).toFixed(2)} from {r.sender}{r.memo ? <span style={{ fontWeight: '400', color: 'var(--a-muted)' }}> · memo “{r.memo}”</span> : ''}</span>
+                    <span style={{ fontSize: '12px', color: 'var(--a-muted)' }}>{r.sent_on || ''}{r.note ? ` · ${r.note}` : ''}</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', marginTop: '8px' }}>
+                    <select value={receiptPick[r.id] || (r.possible_order_ids?.[0] || '')} onChange={e => setReceiptPick(p => ({ ...p, [r.id]: e.target.value }))} style={{ flex: 1, minWidth: '200px', padding: '7px 10px', border: '1px solid var(--a-border)', background: 'var(--a-surface)', color: 'var(--a-ink)', fontSize: '13px', fontFamily: 'inherit' }}>
+                      <option value="">Which order is this for?</option>
+                      {ordered.filter(o => payOf(o) !== 'paid').map(o => <option key={o.order_id} value={o.order_id}>{o.name} · ${o.total.toFixed(2)}{o.awaiting ? ' · awaiting' : ''}</option>)}
+                    </select>
+                    <button onClick={() => applyReceipt(r)} style={{ padding: '7px 14px', background: 'var(--a-green)', color: 'var(--a-cream)', border: 'none', cursor: 'pointer', fontSize: '13px', fontWeight: '600', fontFamily: 'inherit' }}>Mark that order paid</button>
+                    <button onClick={() => dismissReceipt(r)} style={quietLink}>Set aside</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
           {awaitingOrders.length > 0 && (
             <div style={{ ...card, background: 'var(--a-warn-bg)', border: '1px solid var(--a-warn-border)' }}>
