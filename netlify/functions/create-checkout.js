@@ -77,6 +77,11 @@ export default async (req) => {
     })
   } catch (err) {
     console.error('Stripe session failed:', err)
+    // Keep the reason where the admin can read it (the email log), not only in Netlify's console
+    if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      const admin = createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
+      await admin.rpc('log_email', { p_kind: 'card_checkout', p_email: user.email, p_subject: `Stripe refused: ${payBy}`, p_status: 'failed', p_resend_id: null, p_error: (err.message || String(err)).slice(0, 500), p_order_id: orderId, p_delivery_date: delivery }).then(() => {}, () => {})
+    }
     return json(502, { error: 'Could not start the payment: ' + (err.message || 'Stripe refused') })
   }
 

@@ -367,11 +367,11 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
         body: JSON.stringify({ order_id: orderId, pay_by: method })
       })
       const body = await res.json().catch(() => ({}))
-      if (!res.ok || !body.url) { console.error('Card checkout failed:', body.error || res.status); alert(CARD_UNAVAILABLE); return false }
+      if (!res.ok || !body.url) { console.error('Card checkout failed:', body.error || res.status); alert(CARD_UNAVAILABLE + '\n\nDetails: ' + (body.error || res.status)); return false }
       window.location.assign(body.url)
       return true
     } catch (err) {
-      console.error('Card checkout failed:', err); alert(CARD_UNAVAILABLE)
+      console.error('Card checkout failed:', err); alert(CARD_UNAVAILABLE + '\n\nDetails: ' + err.message)
       return false
     } finally {
       setPaying(false)
