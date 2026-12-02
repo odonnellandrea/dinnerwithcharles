@@ -261,22 +261,36 @@ const formatCloseTime = (iso) => {
   return `${date} at ${time}`
 }
 
-export function menuLiveEmail({ profile, settings, siteUrl }) {
+export function menuLiveEmail({ profile, settings, siteUrl, menu = null }) {
   const name = firstName(profile.first_name || profile.name)
   const deliveryDate = formatDeliveryDate(settings.delivery_date)
   const closes = formatCloseTime(settings.order_close_datetime)
+  // The sheet's intro rows: this week's notes, paragraph by paragraph (blank lines split them)
+  const notes = (menu?.intro || []).flatMap(t => String(t).split(/\n\s*\n/)).map(t => t.trim()).filter(Boolean)
+  const dishList = (title, items) => items?.length ? `
+      <p style="margin:24px 0 8px 0;font-family:${FONT};font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:${GOLD};font-weight:600;">${title}</p>
+      ${items.map(d => `<p style="margin:0 0 10px 0;font-size:15px;line-height:1.5;color:#333333;"><strong style="color:${GREEN};">${escapeHtml(d.name)}</strong>${d.sides ? `<br><span style="font-size:13px;color:${MUTED};">${escapeHtml(d.sides)}</span>` : ''}</p>`).join('')}` : ''
 
   const body = `
     ${eyebrow("This week's menu")}
     <h1 style="margin:0 0 20px 0;font-size:28px;line-height:1.25;font-weight:600;color:${GREEN};">${greet('The menu is live', name)}</h1>
     <p style="margin:0;font-size:16px;line-height:1.7;">This week's menu is up on the site. Take a look and get your order in${closes ? ` by ${closes}` : ''}.</p>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:32px 0 0 0;">
+    ${notes.length ? `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 0 0;">
+      <tr><td style="background:${CREAM};border-left:3px solid ${GOLD};padding:18px 22px;font-family:${FONT};">
+        <p style="margin:0 0 8px 0;font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:${GOLD};font-weight:600;">This week</p>
+        ${notes.map((t, i) => `<p style="margin:${i ? '12px' : '0'} 0 0 0;font-size:15px;line-height:1.7;color:#333333;">${escapeHtml(t)}</p>`).join('')}
+      </td></tr>
+    </table>` : ''}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 0 0;">
       <tr><td style="background:${CREAM};border:1px solid ${BORDER};padding:20px 24px;font-family:${FONT};font-size:15px;line-height:1.7;color:#333333;">
         <strong style="color:${GREEN};">Delivery ${deliveryDate}.</strong>${closes ? ` Orders close ${closes}.` : ''}
       </td></tr>
     </table>
+    ${dishList('Entrées · pick three', menu?.entrees)}
+    ${dishList('Sides · pick two', menu?.salads)}
     <div style="margin:32px 0 0 0;">
-      ${button(siteUrl, 'See the menu')}
+      ${button(siteUrl, 'See the menu and order')}
     </div>
     <p style="margin:40px 0 0 0;font-size:13px;line-height:1.7;color:#999999;">You're getting this because you asked for weekly menu announcements. You can change that any time in Settings.</p>`
 

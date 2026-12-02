@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js'
 import { orderConfirmationEmail, orderNoticeEmail, reheatGuideEmail, approvedEmail, menuLiveEmail } from '../emails/templates.js'
 import { messengerFeeFor, pricingFor } from '../../src/lib/pricing.js'
 import { PREFS_SET_COLUMN, isMissingPrefsColumn } from '../../src/lib/notificationConsent.js'
+import { fetchSheetMenu } from '../../src/lib/sheetMenu.js'
 
 // Netlify env vars: RESEND_API_KEY (required), EMAIL_FROM and EMAIL_REPLY_TO (optional).
 // Supabase URL/key reuse the VITE_ vars the site is built with.
@@ -126,12 +127,17 @@ export default async (req) => {
     } catch (err) { console.error('away_dates lookup failed:', err) }
     if (!recipients.length) { await undoClaim(); return json(409, { error: 'Everyone who opted in is away this week' }) }
 
+    // The week's notes (the sheet's intro rows) and the dishes, so the email says what's different
+    // this week. If the sheet can't be read, the email still goes out, just without them.
+    let menu = null
+    try { menu = await fetchSheetMenu() } catch (err) { console.error('Menu sheet unavailable for the menu email:', err) }
+
     // Resend batches up to 100 per call
     const failed = []
     for (let i = 0; i < recipients.length; i += 100) {
       const chunk = recipients.filter(r => r.email).slice(i, i + 100)
       const messages = chunk.map(profile => {
-        const message = menuLiveEmail({ profile, settings, siteUrl })
+        const message = menuLiveEmail({ profile, settings, siteUrl, menu })
         return { from: EMAIL_FROM, replyTo: EMAIL_REPLY_TO, to: profile.email, subject: message.subject, html: message.html }
       })
       const { data: batch, error } = await resend.batch.send(messages)
