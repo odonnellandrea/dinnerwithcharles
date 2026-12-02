@@ -264,15 +264,14 @@ const formatCloseTime = (iso) => {
 
 // One paragraph of the kitchen note. Lines starting with "- " become bullets; a bullet's text up to
 // the first colon is its bold lead ("- Sales tax: New York asks us...").
-function noteBlock(text, i) {
+function noteBlock(text, i, style = `font-size:15px;line-height:1.7;color:#333333;`, gap = 12) {
   const lines = String(text).split('\n').map(l => l.trim()).filter(Boolean)
-  const style = `font-size:15px;line-height:1.7;color:#333333;`
-  if (!lines.every(l => l.startsWith('- '))) return `<p style="margin:${i ? '12px' : '0'} 0 0 0;${style}">${escapeHtml(lines.join(' '))}</p>`
+  if (!lines.every(l => l.startsWith('- '))) return `<p style="margin:${i ? gap + 'px' : '0'} 0 0 0;${style}">${escapeHtml(lines.join(' '))}</p>`
   const items = lines.map(l => {
     const body = l.slice(2).trim(), m = body.match(/^([^:]{2,40}):\s*(.*)$/s)
     return `<li style="margin:0 0 10px 0;${style}">${m ? `<strong style="color:${GREEN};">${escapeHtml(m[1])}.</strong> ${escapeHtml(m[2])}` : escapeHtml(body)}</li>`
   }).join('')
-  return `<ul style="margin:${i ? '12px' : '0'} 0 0 0;padding:0 0 0 20px;">${items}</ul>`
+  return `<ul style="margin:${i ? gap + 'px' : '0'} 0 0 0;padding:0 0 0 20px;">${items}</ul>`
 }
 
 export function menuLiveEmail({ profile, settings, siteUrl, menu = null }) {
@@ -282,26 +281,41 @@ export function menuLiveEmail({ profile, settings, siteUrl, menu = null }) {
   // The sheet's email rows (or the intro, when there are none): this week's notes, paragraph by paragraph
   const notes = (menu?.emailNotes?.length ? menu.emailNotes : menu?.intro || []).flatMap(t => String(t).split(/\n\s*\n/)).map(t => t.trim()).filter(Boolean)
 
-  const body = `
+  const letter = !!menu?.emailNotes?.length
+  const para = (t, i) => noteBlock(t, i, letter ? 'font-size:16px;line-height:1.75;color:#222222;' : undefined, letter ? 18 : 12)
+  const orderLine = `<strong style="color:${GREEN};">Delivery ${deliveryDate}.</strong>${closes ? ` Orders close ${closes}.` : ''}`
+  const signoff = `We can’t wait to cook for you.<br>Andy (Mom), Rob (Dad), and Charles (baby/toddler)`
+  const footnote = `<p style="margin:40px 0 0 0;font-size:13px;line-height:1.7;color:#999999;">You're getting this because you asked for weekly menu announcements. You can change that any time in Settings.</p>`
+
+  // A week with an "email" row in the sheet reads as a letter: no headline or boxed note, just the words.
+  const body = letter ? `
+    <p style="margin:0 0 18px 0;font-size:16px;line-height:1.75;color:#222222;">${name ? `Dear ${escapeHtml(name)},` : 'Hello,'}</p>
+    ${notes.map((t, i) => para(t, i + 1)).join('')}
+    <p style="margin:18px 0 0 0;font-size:16px;line-height:1.75;color:#222222;">${orderLine}</p>
+    <div style="margin:28px 0 0 0;">
+      ${button(siteUrl, 'See the menu and order')}
+    </div>
+    <p style="margin:32px 0 0 0;font-size:16px;line-height:1.75;color:#222222;">${signoff}</p>
+    ${footnote}` : `
     ${eyebrow("This week's menu")}
     <h1 style="margin:0 0 20px 0;font-size:28px;line-height:1.25;font-weight:600;color:${GREEN};">${greet('This week’s menu is ready for you', name)}</h1>
     ${notes.length ? `
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 0 0;">
       <tr><td style="background:${CREAM};border-left:3px solid ${GOLD};padding:18px 22px;font-family:${FONT};">
         <p style="margin:0 0 8px 0;font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:${GOLD};font-weight:600;">A note from our kitchen</p>
-        ${notes.map((t, i) => noteBlock(t, i)).join('')}
+        ${notes.map((t, i) => para(t, i)).join('')}
       </td></tr>
     </table>` : ''}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 0 0;">
       <tr><td style="background:${CREAM};border:1px solid ${BORDER};padding:20px 24px;font-family:${FONT};font-size:15px;line-height:1.7;color:#333333;">
-        <strong style="color:${GREEN};">Delivery ${deliveryDate}.</strong>${closes ? ` Orders close ${closes}.` : ''}
+        ${orderLine}
       </td></tr>
     </table>
     <div style="margin:32px 0 0 0;">
       ${button(siteUrl, 'See the menu and order')}
     </div>
-    <p style="margin:32px 0 0 0;font-size:16px;line-height:1.7;">We can’t wait to cook for you.<br>Andy (Mom), Rob (Dad), and Charles (baby/toddler)</p>
-    <p style="margin:40px 0 0 0;font-size:13px;line-height:1.7;color:#999999;">You're getting this because you asked for weekly menu announcements. You can change that any time in Settings.</p>`
+    <p style="margin:32px 0 0 0;font-size:16px;line-height:1.7;">${signoff}</p>
+    ${footnote}`
 
   return {
     subject: `This week’s menu is ready for you`,
