@@ -266,8 +266,8 @@ export function menuLiveEmail({ profile, settings, siteUrl, menu = null }) {
   const name = firstName(profile.first_name || profile.name)
   const deliveryDate = formatDeliveryDate(settings.delivery_date)
   const closes = formatCloseTime(settings.order_close_datetime)
-  // The sheet's intro rows: this week's notes, paragraph by paragraph (blank lines split them)
-  const notes = (menu?.intro || []).flatMap(t => String(t).split(/\n\s*\n/)).map(t => t.trim()).filter(Boolean)
+  // The sheet's email rows (or the intro, when there are none): this week's notes, paragraph by paragraph
+  const notes = (menu?.emailNotes?.length ? menu.emailNotes : menu?.intro || []).flatMap(t => String(t).split(/\n\s*\n/)).map(t => t.trim()).filter(Boolean)
 
   const body = `
     ${eyebrow("This week's menu")}

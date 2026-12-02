@@ -2,7 +2,8 @@ import { BASE_ENTREES, BASE_SALADS } from './pricing.js'
 
 // The guest menu lives in a public Google Sheet so it can be edited without the admin.
 // Columns: week, visible, week_of, type, sort_order, name, sides, description, price, note, reheat
-// Types: intro (welcome text), section (a heading; note is its label, like "Pick 3"),
+// Types: intro (welcome text on the menu), email (a longer note that goes only in the menu-live
+// email; when there is none, the email shows the intro), section (a heading; note is its label, like "Pick 3"),
 // entree, salad, addon (price in dollars, note shown beside it)
 // reheat: one step per line in the cell, optionally labeled, e.g. "Cod: Bake at 350°F for 10 min".
 // The reheat guide reads it live, so edits show up on every guide that includes the dish.
@@ -158,6 +159,7 @@ export function menuFromCsv(text) {
     weeks,
     weekOf,
     intro: ofType('intro').map(row => row.description || row.name).filter(Boolean),
+    emailNotes: ofType('email').map(row => row.description || row.name).filter(Boolean),
     // Same ids as in sections, flat by type, for the cart, review screen and order rows
     entrees: dishes.entree,
     salads: dishes.salad,
