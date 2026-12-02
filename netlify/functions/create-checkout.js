@@ -59,7 +59,7 @@ export default async (req) => {
   try {
     session = await stripe.checkout.sessions.create({
       mode: 'payment',
-      payment_method_types: payBy === 'bank' ? ['us_bank_account'] : ['card'],
+      allowed_payment_method_types: payBy === 'bank' ? ['us_bank_account'] : ['card'],
       ...(payBy === 'bank' ? { payment_method_options: { us_bank_account: { financial_connections: { permissions: ['payment_method'] }, verification_method: 'instant' } } } : {}),
       customer_email: user.email,
       customer_creation: 'always',

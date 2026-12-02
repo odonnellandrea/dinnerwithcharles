@@ -40,7 +40,7 @@ export default async (req) => {
   try {
     session = await stripe.checkout.sessions.create({
       mode: 'payment',
-      payment_method_types: ['card'],
+      allowed_payment_method_types: ['card'],
       customer_email: r.buyer_email,
       customer_creation: 'always',
       client_reference_id: `gift:${r.id}`,
