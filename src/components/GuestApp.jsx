@@ -122,6 +122,16 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
     }
   }, [deliveryDate])
 
+  // Back from Stripe with ?paid: Stripe tells us separately (the webhook) and that can take a few
+  // seconds, so re-read the payment rows until the order shows paid, for up to a minute.
+  const paidConfirmed = payNotice?.kind === 'paid' && payments[payNotice.orderId]?.status === 'paid'
+  useEffect(() => {
+    if (payNotice?.kind !== 'paid' || paidConfirmed) return
+    let tries = 0
+    const t = setInterval(() => { tries += 1; fetchOrderHistory(); if (tries >= 15) clearInterval(t) }, 4000)
+    return () => clearInterval(t)
+  }, [payNotice, paidConfirmed])
+
   // Drop anything in the cart that isn't on the menu any more (the menu changed since the
   // copy we showed first), so the total never counts a dish the customer can't see
   const pruneSelections = (menu) => {
@@ -733,8 +743,10 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
           <h2 style={{ color: 'var(--a-green)', marginBottom: '20px' }}>Order History</h2>
           {payNotice && (
             <div style={{ background: payNotice.kind === 'paid' ? 'var(--a-good-bg)' : 'var(--a-warn-bg)', border: `1px solid ${payNotice.kind === 'paid' ? 'var(--a-border)' : 'var(--a-warn-border)'}`, padding: '16px 18px', marginBottom: '20px', borderRadius: '8px' }}>
-              {payNotice.kind === 'paid' ? (
+              {payNotice.kind === 'paid' && paidConfirmed ? (
                 <p style={{ margin: 0, color: 'var(--a-green)', fontSize: '15px', lineHeight: 1.6 }}><strong>Thank you.</strong> Your payment is in and your order is confirmed. A confirmation email is on its way.</p>
+              ) : payNotice.kind === 'paid' ? (
+                <p style={{ margin: 0, color: 'var(--a-green)', fontSize: '15px', lineHeight: 1.6 }}><strong>Thank you.</strong> Your card payment went through and we’re confirming it with Stripe now. This usually takes a few seconds; your order below will switch to Paid and the confirmation email will follow. Nothing more to do.</p>
               ) : payNotice.kind === 'awaiting' ? (
                 <>
                   <p style={{ margin: '0 0 10px 0', color: 'var(--a-warn-ink)', fontSize: '15px', lineHeight: 1.6 }}><strong>Your order is saved. One step left to confirm it:</strong> send your payment by {PAY_HOW}, with “{profileName || 'your name'}” in the memo so we can match it to your order. We’ll confirm as soon as it arrives. The details are in your email too.</p>
