@@ -22,7 +22,7 @@ every order automatically until the code is paused or expires. All 31 expire at 
 | Karina McMillan | KARINA7 |
 | Katherine Graham | KATHERINE7 |
 | Kathrin Ruesing | KATHRIN7 |
-| Kurt Lee | KURT7 |
+| Kurt Lee | KURT10 ($10 off every order, so Zelle is $150; KURT7 retired) |
 | Lauranne Boily-Talbot | LAURANNE7 |
 | Marisa Udoff | MARISA7 |
 | Meghana Kapadia | MEGHANA7 |
