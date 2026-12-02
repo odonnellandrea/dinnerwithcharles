@@ -54,6 +54,23 @@ export default async (req) => {
   const moneyMeta = { food_cents: String(foodCents), delivery_cents: String(courierCents), tax_cents: String(taxCents), pretax_cents: String(foodCents + courierCents) }
   const summary = [plural(count('entree'), 'entrée'), plural(count('salad'), 'side'), count('addon') ? plural(count('addon'), 'add-on') : ''].filter(Boolean).join(', ')
 
+  // Remember that this order is waiting on a card or bank payment BEFORE asking Stripe for a page:
+  // if Stripe refuses, the order still shows as awaiting payment with Pay now (and is reminded in
+  // an hour) instead of silently sitting with no payment at all. The webhook or payment-sync
+  // finishes it once the money is in.
+  const admin = process.env.SUPABASE_SERVICE_ROLE_KEY ? createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } }) : null
+  if (admin) {
+    const { data: existing } = await admin.from('order_payments').select('status').eq('order_id', orderId).maybeSingle()
+    if (existing?.status === 'paid') return json(409, { error: 'This order is already paid' })
+    const { error: payError } = await admin.from('order_payments').upsert({
+      order_id: orderId, email: user.email, status: 'unpaid', method: payBy, amount_cents: Math.round(price.total * 100), ...taxSplitCents(price),
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'order_id' })
+    if (payError) console.error('order_payments upsert failed:', payError)
+  } else {
+    console.warn('SUPABASE_SERVICE_ROLE_KEY is not set; the pending payment was not recorded')
+  }
+
   const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { httpClient: Stripe.createFetchHttpClient() })
   let session
   try {
@@ -78,23 +95,16 @@ export default async (req) => {
   } catch (err) {
     console.error('Stripe session failed:', err)
     // Keep the reason where the admin can read it (the email log), not only in Netlify's console
-    if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
-      const admin = createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
+    if (admin) {
       await admin.rpc('log_email', { p_kind: 'card_checkout', p_email: user.email, p_subject: `Stripe refused: ${payBy}`, p_status: 'failed', p_resend_id: null, p_error: (err.message || String(err)).slice(0, 500), p_order_id: orderId, p_delivery_date: delivery }).then(() => {}, () => {})
     }
     return json(502, { error: 'Could not start the payment: ' + (err.message || 'Stripe refused') })
   }
 
-  // Remember that this order is waiting on a card or bank payment (the webhook finishes it)
-  if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    const admin = createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
-    const { error: payError } = await admin.from('order_payments').upsert({
-      order_id: orderId, email: user.email, status: 'unpaid', method: payBy, amount_cents: Math.round(price.total * 100), ...taxSplitCents(price),
-      stripe_session_id: session.id, updated_at: new Date().toISOString()
-    }, { onConflict: 'order_id' })
-    if (payError) console.error('order_payments upsert failed:', payError)
-  } else {
-    console.warn('SUPABASE_SERVICE_ROLE_KEY is not set; the pending payment was not recorded')
+  // The session id, so payment-sync can ask Stripe about this order later
+  if (admin) {
+    const { error: payError } = await admin.from('order_payments').update({ stripe_session_id: session.id, updated_at: new Date().toISOString() }).eq('order_id', orderId)
+    if (payError) console.error('order_payments update failed:', payError)
   }
   // The customer's remembered choice for next time; their own row, so their token may update it
   await supabase.from('users').update({ pay_by: payBy }).eq('id', user.id)
