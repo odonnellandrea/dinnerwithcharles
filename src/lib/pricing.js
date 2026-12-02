@@ -17,10 +17,11 @@ export const PAY_METHODS = ['card', 'bank', 'zelle', 'cash']
 export const payLabel = (m) => ({ card: 'Card', bank: 'Bank transfer', zelle: 'Zelle', cash: 'Cash' }[m] || 'Zelle or cash')
 export const cardSurchargeFor = (payBy) => payBy === 'card' ? CARD_SURCHARGE : 0
 // New York sales tax (NYC rate), added on top of food and delivery for orders delivered from this
-// date on. The same maths runs on the review screen, the email, the admin and Stripe Checkout, so
+// date on (first taxed delivery: Monday, December 7, 2026; existing customers' $7 loyalty codes
+// split the difference with them through June 2027). The same maths runs on the review screen, the email, the admin and Stripe Checkout, so
 // card and Zelle customers see the same tax line.
 export const TAX_RATE = 0.08875
-export const TAX_STARTS = '2027-01-01'
+export const TAX_STARTS = '2026-12-07'
 export const TAX_LABEL = 'NY sales tax (8.875%)'
 export const taxRateFor = (deliveryDate) => deliveryDate && String(deliveryDate).slice(0, 10) >= TAX_STARTS ? TAX_RATE : 0
 const cents = (n) => Math.round(n * 100) / 100

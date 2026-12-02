@@ -279,7 +279,7 @@ export default function GiftPage() {
                 <div><span>{form.weeks}-week package</span><span>{money(price.listPrice)}</span></div>
                 {price.savings > 0 && <div className="gift-total-save"><span>Holiday savings</span><span>−{money(price.savings)}</span></div>}
                 <div><span>Delivery ({money(GIFT_DELIVERY_PER_WEEK)} a week, anywhere in Manhattan)</span><span>{money(price.delivery)}</span></div>
-                {price.tax > 0 && <div><span>NY sales tax{price.taxedWeeks < price.weeks ? ` (${price.taxedWeeks} of ${price.weeks} weeks, from January 1)` : ''}</span><span>${price.tax.toFixed(2)}</span></div>}
+                {price.tax > 0 && <div><span>NY sales tax{price.taxedWeeks < price.weeks ? ` (${price.taxedWeeks} of ${price.weeks} weeks)` : ''}</span><span>${price.tax.toFixed(2)}</span></div>}
                 <div className="gift-total-due"><span>Total today</span><span>${price.total.toFixed(2)}</span></div>
               </div>
               <div className="gift-submit">

@@ -49,10 +49,10 @@ With the test keys in Netlify and the test-mode webhook pointing at the site:
 Swap the two Stripe keys for their live versions, add a live-mode webhook endpoint (same URL and
 events) and its signing secret, and redeploy. Nothing else changes.
 
-## Sales tax (from January 1)
+## Sales tax (from December 7, 2026)
 
 The site adds NY sales tax itself (NYC rate, 8.875%, on food plus delivery) to every order
-delivered on or after January 1, 2027: the review screen, the emails, the admin totals and the
+delivered on or after December 7, 2026 (`TAX_STARTS`): the review screen, the emails, the admin totals and the
 Stripe Checkout page all show the same "NY sales tax" line, whether the customer pays by card or
 Zelle. The rate and start date live in `src/lib/pricing.js` (`TAX_RATE`, `TAX_STARTS`). Stripe Tax
 is not used, so there is nothing to switch on in Stripe; register for the NY Certificate of
@@ -62,7 +62,7 @@ Authority before January and file from the order totals.
 
 The gift page saves the request to `gift_requests` and opens Stripe Checkout for the package at the
 card price (no discounting; the holiday promotion is switched off in `src/lib/gift.js`), plus a flat $10 a week for delivery anywhere in Manhattan, plus
-NY sales tax on any delivery week from January 1. The same webhook marks the request paid, emails info@ and
+NY sales tax on each delivery week from the tax start date. The same webhook marks the request paid, emails info@ and
 the buyer, and the Gifts tab shows it as Paid. If the buyer gave the recipient's email, "Create
 their account and send the welcome" on the Gifts tab (gift-welcome function) makes their sign-in,
 fills their profile from the gift, puts one full week's price per week bought on as credit, and
