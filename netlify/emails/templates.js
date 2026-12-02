@@ -241,7 +241,8 @@ export function reheatGuideEmail({ rows, siteUrl }) {
     <div style="margin:40px 0 0 0;">
       ${button(link, 'Open your reheat guide')}
     </div>
-    <p style="margin:40px 0 0 0;font-size:13px;line-height:1.7;color:#999999;">You'll need to sign in to view your guide. We hope you enjoy every bite.</p>`
+    <p style="margin:40px 0 0 0;font-size:16px;line-height:1.7;">We hope you enjoy your meals.<br>Rob, Andy and Charles</p>
+    <p style="margin:32px 0 0 0;font-size:13px;line-height:1.7;color:#999999;">You'll need to sign in to view your guide.</p>`
 
   return {
     subject: `Happy delivery day: your reheat guide for ${deliveryDate}`,
