@@ -22,20 +22,26 @@ export function matchReceipt({ sender, memo, amount_cents }, candidates) {
   const byMemo = candidates.filter(c => nameMatches(c.name, memo))
   const bySender = candidates.filter(c => nameMatches(c.name, sender))
   const byLast = candidates.filter(c => lastNameMatches(c.name, sender) || lastNameMatches(c.name, memo))
+  const money = (c) => `$${(c / 100).toFixed(2)}`
+  // Only a name AND the right amount confirms an order on its own
   const tiers = [
     ['memo name and amount', byMemo.filter(amountOk)],
     ['sender name and amount', bySender.filter(amountOk)],
-    ['memo name', byMemo],
-    ['sender name', bySender],
     ['last name and amount', byLast.filter(amountOk)],
     ['amount alone', candidates.filter(amountOk)]
   ]
   for (const [reason, list] of tiers) {
     if (list.length === 1) return { match: list[0], reason }
-    if (list.length > 1 && reason !== 'amount alone') return { match: null, reason: `more than one order fits (${reason})`, possible: list }
+    if (list.length > 1) return { match: null, reason: `more than one order fits (${reason})`, possible: list }
   }
-  const possible = candidates.filter(amountOk)
-  return { match: null, reason: possible.length ? 'more than one order at this amount' : 'no order fits', possible }
+  // The name fits but the money doesn't: never automatic. Say exactly what's off so the admin can decide.
+  const named = byMemo.length ? byMemo : bySender.length ? bySender : byLast
+  if (named.length === 1) {
+    const c = named[0], diff = amount_cents - c.expected_cents
+    return { match: null, reason: `${c.name}'s order is ${money(c.expected_cents)}, but ${money(amount_cents)} arrived (${diff < 0 ? 'short by' : 'over by'} ${money(Math.abs(diff))})`, possible: [c] }
+  }
+  if (named.length > 1) return { match: null, reason: 'more than one order fits the name, and the amount matches none', possible: named }
+  return { match: null, reason: 'no order fits', possible: [] }
 }
 
 // Parses the text of a Chase "You received money with Zelle" email into the fields above.
