@@ -24,7 +24,8 @@ const firstName = (customerName) => {
 const greet = (text, name) => (name ? `${text}, ${escapeHtml(name)}.` : `${text}.`)
 
 // The Payment box of the confirmation: what happened, or what to do
-function paymentLine(price, payment) {
+function paymentLine(price, payment, memoName = '') {
+  const memo = memoName ? `Put “${escapeHtml(memoName)}” in the memo so we can match it to your order.` : 'Put your name in the memo so we can match it to your order.'
   const p = (text) => `<p style="margin:0;font-size:15px;line-height:1.7;color:#333333;">${text}</p>`
   const total = `<strong style="color:${GREEN};">${money(price.total)}</strong>`
   if (price.complimentary) return p('This order is on us. Nothing to pay.')
@@ -36,7 +37,7 @@ function paymentLine(price, payment) {
   if (m === 'bank') return p(`Your bank transfer of ${total} is on its way. It usually settles within four business days, and your order is confirmed in the meantime.`)
   if (m === 'card') return p(`Your card payment of ${total} is being confirmed.`)
   const how = payment?.instructions ? escapeHtml(payment.instructions) : 'Zelle or cash'
-  return p(`To confirm this order, please send ${total} by ${how}. Put your name in the memo. We'll confirm as soon as it arrives.`)
+  return p(`To confirm this order, please send ${total} by ${how}. ${memo} We'll confirm as soon as it arrives.`)
 }
 
 const money = (n) => `${Number(n) < 0 ? "−" : ""}$${Math.abs(Number(n)).toFixed(2)}`
@@ -177,7 +178,7 @@ export function orderConfirmationEmail({ rows, siteUrl, messengerFee = 0, discou
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:32px 0 0 0;background:${CREAM};border:1px solid ${BORDER};">
       <tr><td style="padding:24px 28px;">
         ${eyebrow('Payment')}
-        ${paymentLine(price, payment)}
+        ${paymentLine(price, payment, first.customer_name && !String(first.customer_name).includes('@') ? first.customer_name : '')}
       </td></tr>
     </table>
 
@@ -472,7 +473,7 @@ export function paymentReminderEmail({ rows, siteUrl, total, method = 'card', in
     <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;">Your order for ${escapeHtml(deliveryDate)} is waiting on its payment of <strong style="color:${GREEN};">${money(total)}</strong>. The kitchen can’t count it until the payment arrives.</p>
     ${method === 'card'
       ? `<p style="margin:0 0 28px 0;font-size:16px;line-height:1.7;">Finish paying below, or reply to this email if you’d rather pay by Zelle or cash.</p>${button(payUrl, 'Finish payment')}`
-      : `<p style="margin:0 0 28px 0;font-size:16px;line-height:1.7;">Please send it by ${instructions ? escapeHtml(instructions) : 'Zelle or cash'}, with your name in the memo, and we’ll confirm the order as soon as it lands. Or pay by card below.</p>${button(payUrl, 'Pay by card instead')}`}
+      : `<p style="margin:0 0 28px 0;font-size:16px;line-height:1.7;">Please send it by ${instructions ? escapeHtml(instructions) : 'Zelle or cash'}, with “${escapeHtml(first.customer_name && !String(first.customer_name).includes('@') ? first.customer_name : 'your name')}” in the memo so we can match it, and we’ll confirm the order as soon as it lands. Or pay by card below.</p>${button(payUrl, 'Pay by card instead')}`}
     ${orderNumber(first.order_id) ? `<p style="margin:28px 0 0 0;font-size:13px;color:${MUTED};">Order ${orderNumber(first.order_id)}</p>` : ''}`
   return {
     subject: `Your order for ${deliveryDate} isn’t confirmed yet`,

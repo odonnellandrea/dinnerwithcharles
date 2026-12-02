@@ -655,7 +655,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
         <strong>Your order for {formatDeliveryDate(awaitingOrders[0].delivery_date)} isn’t confirmed yet.</strong>{' '}
         {payments[awaitingOrders[0].order_id]?.method === 'card'
           ? 'The card payment didn’t finish, so the kitchen hasn’t counted it. Pay now to confirm it, or pay by Zelle or cash instead.'
-          : `It’s confirmed as soon as your payment arrives: ${PAY_HOW}, with your name in the memo. Or pay by card now.`}
+          : `It’s confirmed as soon as your payment arrives: ${PAY_HOW}, with “${profileName || 'your name'}” in the memo so we can match it. Or pay by card now.`}
       </p>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
         <button onClick={() => startCheckout(awaitingOrders[0].order_id, 'card')} disabled={paying} style={{ padding: '8px 14px', background: 'var(--a-green)', color: 'var(--a-cream)', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: '600', fontFamily: 'inherit' }}>{payments[awaitingOrders[0].order_id]?.method === 'card' ? 'Pay now' : 'Pay by card instead'}</button>
@@ -734,7 +734,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
                 <p style={{ margin: 0, color: 'var(--a-green)', fontSize: '15px', lineHeight: 1.6 }}><strong>Thank you.</strong> Your payment is in and your order is confirmed. A confirmation email is on its way.</p>
               ) : payNotice.kind === 'awaiting' ? (
                 <>
-                  <p style={{ margin: '0 0 10px 0', color: 'var(--a-warn-ink)', fontSize: '15px', lineHeight: 1.6 }}><strong>Your order is saved. One step left to confirm it:</strong> send your payment by {PAY_HOW}, with your name in the memo. We’ll confirm the order as soon as it arrives. The details are in your email too.</p>
+                  <p style={{ margin: '0 0 10px 0', color: 'var(--a-warn-ink)', fontSize: '15px', lineHeight: 1.6 }}><strong>Your order is saved. One step left to confirm it:</strong> send your payment by {PAY_HOW}, with “{profileName || 'your name'}” in the memo so we can match it to your order. We’ll confirm as soon as it arrives. The details are in your email too.</p>
                   <button onClick={() => startCheckout(payNotice.orderId, 'card')} disabled={paying} style={{ padding: '8px 14px', background: 'none', color: 'var(--a-green)', border: '1px solid var(--a-green)', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: '600', fontFamily: 'inherit' }}>Pay by card instead</button>
                 </>
               ) : (
