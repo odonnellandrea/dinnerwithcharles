@@ -1,7 +1,7 @@
 import Stripe from 'stripe'
 import { Resend } from 'resend'
 import { createClient } from '@supabase/supabase-js'
-import { sendOrderEmails } from '../lib/orderEmails.js'
+import { settleOrderFromSession, statusFromSession } from '../lib/settleOrder.js'
 import { giftRequestEmail, giftReceivedEmail } from '../emails/templates.js'
 
 const EMAIL_FROM = process.env.EMAIL_FROM || 'Dinner with Charles <onboarding@resend.dev>'
@@ -78,39 +78,13 @@ export default async (req) => {
     return json(200, { gift: giftId, status: 'paid', emailed })
   }
 
-  const orderId = session.metadata?.order_id || session.client_reference_id
-  if (!orderId) return json(200, { ignored: 'no order on the session' })
-  const method = session.metadata?.pay_by === 'bank' ? 'bank' : 'card'
-  const email = session.customer_email || session.customer_details?.email || session.metadata?.email || ''
-
-  // What the payment is now: paid, still processing (a bank debit that has started), or failed
-  let status
-  if (event.type === 'checkout.session.async_payment_failed') status = 'unpaid'
-  else status = session.payment_status === 'paid' ? 'paid' : 'processing'
-
-  const { data: before } = await admin.from('order_payments').select('status').eq('order_id', orderId).maybeSingle()
-  const row = {
-    order_id: orderId, email, status, method,
-    amount_cents: session.amount_total ?? null, ...split,
-    paid_at: status === 'paid' ? new Date().toISOString() : null,
-    stripe_session_id: session.id,
-    stripe_payment_intent: typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id || null,
-    note: status === 'unpaid' ? 'Bank payment failed' : '',
-    updated_at: new Date().toISOString()
+  // A weekly order: the shared settle step (payment-sync uses it too when the webhook was missed)
+  try {
+    const siteUrl = process.env.URL || new URL(req.url).origin
+    const result = await settleOrderFromSession({ admin, session, status: statusFromSession(session, event.type === 'checkout.session.async_payment_failed'), siteUrl })
+    return json(200, result)
+  } catch (err) {
+    console.error('order settle failed:', err)
+    return json(500, { error: err.message })
   }
-  const { error: upsertError } = await admin.from('order_payments').upsert(row, { onConflict: 'order_id' })
-  if (upsertError) { console.error('order_payments upsert failed:', upsertError); return json(500, { error: upsertError.message }) }
-
-  // One confirmation per order: when it first becomes paid or processing. A later "paid" after
-  // "processing" (the bank debit settling) is recorded quietly.
-  const wasUnderway = before?.status === 'paid' || before?.status === 'processing'
-  let emailed = false
-  if ((status === 'paid' || status === 'processing') && !wasUnderway && process.env.RESEND_API_KEY) {
-    try {
-      const siteUrl = process.env.URL || new URL(req.url).origin
-      await sendOrderEmails({ supabase: admin, resend: new Resend(process.env.RESEND_API_KEY), orderId, siteUrl, payment: { method, status } })
-      emailed = true
-    } catch (err) { console.error('Order emails failed:', err) }
-  }
-  return json(200, { order_id: orderId, status, method, emailed })
 }

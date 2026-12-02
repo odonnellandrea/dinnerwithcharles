@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import ReheatInstructions from './ReheatInstructions'
 import NotificationSettings from './NotificationSettings'
@@ -125,10 +125,31 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
   // Back from Stripe with ?paid: Stripe tells us separately (the webhook) and that can take a few
   // seconds, so re-read the payment rows until the order shows paid, for up to a minute.
   const paidConfirmed = payNotice?.kind === 'paid' && payments[payNotice.orderId]?.status === 'paid'
+  // Ask Stripe directly whether the session was paid (and finish the order if so), so a missed
+  // webhook can't leave a paid order looking unpaid
+  const syncPayment = async (orderId) => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      await fetch('/.netlify/functions/payment-sync', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` }, body: JSON.stringify({ orderId }) })
+    } catch (err) { console.error('payment-sync:', err) }
+    await fetchOrderHistory()
+  }
+  // Any card order still showing unpaid that has a Stripe session gets checked once per visit too
+  // (the customer may have paid and closed the tab before the site heard back)
+  const syncedOnce = useRef(new Set())
+  useEffect(() => {
+    Object.values(payments).forEach(p => {
+      if (p.status === 'unpaid' && p.method === 'card' && p.stripe_session_id && !syncedOnce.current.has(p.order_id)) {
+        syncedOnce.current.add(p.order_id)
+        syncPayment(p.order_id)
+      }
+    })
+  }, [payments])
   useEffect(() => {
     if (payNotice?.kind !== 'paid' || paidConfirmed) return
+    syncPayment(payNotice.orderId)
     let tries = 0
-    const t = setInterval(() => { tries += 1; fetchOrderHistory(); if (tries >= 15) clearInterval(t) }, 4000)
+    const t = setInterval(() => { tries += 1; syncPayment(payNotice.orderId); if (tries >= 12) clearInterval(t) }, 5000)
     return () => clearInterval(t)
   }, [payNotice, paidConfirmed])
 

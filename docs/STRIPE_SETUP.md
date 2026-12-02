@@ -91,3 +91,12 @@ paid in the admin. Orders → **Payments CSV (for the books)** downloads one lin
 plus a totals row. The same numbers are stamped on each Stripe charge as metadata
 (`pretax_cents`, `tax_cents`, `food_cents`, `delivery_cents`), so Stripe's Payments export carries
 them too and the two can be reconciled. Payments from before December 7, 2026 are pre-tax only.
+
+## If a card payment doesn't show as paid
+
+The webhook is Stripe's push; the site also pulls. When a customer comes back from Stripe, and once
+per visit for any card order still showing unpaid, the site calls the payment-sync function, which
+asks Stripe for the Checkout session and finishes the order the same way the webhook would (marks it
+paid, sends the confirmation). So a webhook delivery that failed (wrong signing secret, outage) fixes
+itself the next time the customer or the admin opens the site. Stripe also retries failed deliveries
+for three days; a working `STRIPE_WEBHOOK_SECRET` is still the first thing to check.
