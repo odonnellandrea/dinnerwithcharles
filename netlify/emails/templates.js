@@ -300,7 +300,7 @@ export function menuLiveEmail({ profile, settings, siteUrl, menu = null }) {
     <div style="margin:32px 0 0 0;">
       ${button(siteUrl, 'See the menu and order')}
     </div>
-    <p style="margin:32px 0 0 0;font-size:16px;line-height:1.7;">We can’t wait to cook for you.<br>Rob, Andy and Charles</p>
+    <p style="margin:32px 0 0 0;font-size:16px;line-height:1.7;">We can’t wait to cook for you.<br>Andy (Mom), Rob (Dad), and Charles (baby/toddler)</p>
     <p style="margin:40px 0 0 0;font-size:13px;line-height:1.7;color:#999999;">You're getting this because you asked for weekly menu announcements. You can change that any time in Settings.</p>`
 
   return {
