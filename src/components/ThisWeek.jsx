@@ -144,26 +144,12 @@ export default function ThisWeek({ onOpenOrders }) {
     load()
   }
   const quietLink = { background: 'none', border: 'none', padding: 0, color: 'var(--a-quiet)', textDecoration: 'underline', cursor: 'pointer', fontSize: '12px', fontFamily: 'inherit' }
-  // Same as the Orders tab: mark delivered, then email the reheat guide (once per order)
+  // Same as the Orders tab: mark delivered. The reheat guide is sent at noon by the reheat-guides function.
   const markDelivered = async (o, delivered) => {
     const { error: updateError } = await supabase.from('Orders').update({ status: delivered ? 'delivered' : 'pending' }).eq('order_id', o.order_id)
     if (updateError) { alert('Could not update the order: ' + updateError.message); return }
     setOrdered(prev => prev.map(x => x.order_id === o.order_id ? { ...x, status: delivered ? 'delivered' : 'pending' } : x))
-    if (!delivered) return
-    try {
-      const { data: { session } } = await supabase.auth.getSession()
-      const res = await fetch('/.netlify/functions/send-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` },
-        body: JSON.stringify({ type: 'reheat_link', order_id: o.order_id })
-      })
-      if (!res.ok) {
-        const { error: message } = await res.json().catch(() => ({}))
-        alert('Marked delivered, but the reheat email failed: ' + (message || res.status))
-      }
-    } catch (err) {
-      alert('Marked delivered, but the reheat email failed: ' + err.message)
-    }
+    // The reheat guide goes out to everyone at noon on delivery day (reheat-guides function), not here
   }
   // Customers only: household orders (Mom, parents) are listed below but not counted
   const confirmedOrders = ordered.filter(o => !o.awaiting)

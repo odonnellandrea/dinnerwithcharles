@@ -211,9 +211,9 @@ export default async (req) => {
     if (!('reheat_email_sent_at' in rows[0])) {
       return json(500, { error: 'Orders.reheat_email_sent_at is missing; run supabase/migrations/20261012_reheat_email_sent_at.sql' })
     }
-    // Only the first time an order is marked delivered
-    if (rows.some(r => r.status !== 'delivered')) return json(409, { error: 'Order is not marked delivered' })
-    // Claim the send atomically so a double-click can't email twice (unless resending on purpose)
+    // Normally the reheat-guides function sends this at noon on delivery day. This path is the
+    // admin's Send/Resend button. Claim the send atomically so a double-click can't email twice.
+    if (rows.some(r => r.status === 'cancelled')) return json(409, { error: 'Order is cancelled' })
     let claim = supabase
       .from('Orders')
       .update({ reheat_email_sent_at: new Date().toISOString() })

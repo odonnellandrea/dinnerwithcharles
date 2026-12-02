@@ -234,17 +234,18 @@ export function reheatGuideEmail({ rows, siteUrl }) {
   const link = `${siteUrl}/?reheat=${encodeURIComponent(first.delivery_date)}`
 
   const body = `
-    ${eyebrow('Delivered')}
-    <h1 style="margin:0 0 20px 0;font-size:28px;line-height:1.25;font-weight:600;color:${GREEN};">${greet('Dinner has arrived', name)}</h1>
-    <p style="margin:0;font-size:16px;line-height:1.7;">Everything is cooked and ready to reheat. Your guide has simple steps for each dish.</p>
+    ${eyebrow('Delivery day')}
+    <h1 style="margin:0 0 20px 0;font-size:28px;line-height:1.25;font-weight:600;color:${GREEN};">${greet('Happy delivery day', name)}</h1>
+    <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;">Your dinners for the week are on their way today. Everything is cooked and ready to reheat, and your guide has simple steps for each dish, so it's here whenever you sit down to eat.</p>
+    <p style="margin:0;font-size:16px;line-height:1.7;">When your delivery arrives, please refrigerate everything as soon as you can.</p>
     <div style="margin:40px 0 0 0;">
       ${button(link, 'Open your reheat guide')}
     </div>
-    <p style="margin:40px 0 0 0;font-size:13px;line-height:1.7;color:#999999;">Please refrigerate everything as soon as you can. You'll need to sign in to view your guide.</p>`
+    <p style="margin:40px 0 0 0;font-size:13px;line-height:1.7;color:#999999;">You'll need to sign in to view your guide. We hope you enjoy every bite.</p>`
 
   return {
-    subject: `Your reheat guide for ${deliveryDate}`,
-    html: layout({ siteUrl, preheader: 'Simple reheat steps for each dish.', body })
+    subject: `Happy delivery day: your reheat guide for ${deliveryDate}`,
+    html: layout({ siteUrl, preheader: 'Your dinners are on their way. Simple reheat steps for each dish.', body })
   }
 }
 

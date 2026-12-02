@@ -913,7 +913,7 @@ export default function AdminApp({ onLogout, onOrder }) {
             onDelivered={async (order) => {
               await supabase.from('Orders').update({ status: 'delivered' }).eq('order_id', order.order_id)
               fetchOrders()
-              sendReheatEmail(order.order_id)
+              // The reheat guide goes out to everyone at noon on delivery day (reheat-guides function)
             }}
             onUndelivered={(order) => supabase.from('Orders').update({ status: 'pending' }).eq('order_id', order.order_id).then(() => fetchOrders())}
             onSendConfirmation={async (order) => {

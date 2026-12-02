@@ -110,7 +110,7 @@ export default function OrdersList({
               {o.status !== 'delivered' && <button onClick={() => onDelivered(o)} style={primary}>Mark delivered</button>}
               {(pay.status === 'unpaid' || pay.status === 'processing') && <button onClick={() => setPayment(o, 'paid')} style={primary}>Mark paid</button>}
               {o.status === 'delivered' && <button onClick={() => onUndelivered(o)} style={quiet}>Mark undelivered</button>}
-              {o.status === 'delivered' && <button onClick={() => onResend(o)} style={quiet}>Resend reheat email</button>}
+              {o.status !== 'cancelled' && <button onClick={() => onResend(o)} style={quiet}>Send reheat email again</button>}
               {o.status !== 'delivered' && onSendConfirmation && <button onClick={() => onSendConfirmation(o)} style={quiet}>Send confirmation email</button>}
               {pay.status !== 'unpaid' && <button onClick={() => setPayment(o, 'unpaid')} style={quiet}>Mark unpaid</button>}
               {pay.status === 'free' && <button onClick={() => setPayment(o, 'paid')} style={quiet}>Mark paid</button>}
