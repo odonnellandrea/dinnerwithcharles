@@ -41,6 +41,9 @@ export default async (req) => {
   const admin = createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
 
   // A gift from /gift: mark the request paid and send the two emails, once
+  // The pretax/tax split the checkout stamped on the session (cents, as strings)
+  const metaCents = (k) => { const n = Number(session.metadata?.[k]); return Number.isFinite(n) && session.metadata?.[k] !== undefined ? Math.round(n) : null }
+  const split = { pretax_cents: metaCents('pretax_cents'), tax_cents: metaCents('tax_cents') }
   const giftId = session.metadata?.gift_request_id
   if (giftId) {
     if (event.type === 'checkout.session.async_payment_failed' || session.payment_status !== 'paid') return json(200, { gift: giftId, ignored: 'not paid' })
@@ -49,7 +52,7 @@ export default async (req) => {
     if (!gift) return json(200, { gift: giftId, ignored: 'no such request' })
     if (gift.status === 'paid' || gift.paid_at) return json(200, { gift: giftId, status: 'paid', emailed: false })
     const paidRow = {
-      status: 'paid', paid_at: new Date().toISOString(), amount_cents: session.amount_total ?? gift.amount_cents,
+      status: 'paid', paid_at: new Date().toISOString(), amount_cents: session.amount_total ?? gift.amount_cents, ...split,
       stripe_session_id: session.id, stripe_payment_intent: typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id || null,
       admin_notified_at: new Date().toISOString()
     }
@@ -88,7 +91,7 @@ export default async (req) => {
   const { data: before } = await admin.from('order_payments').select('status').eq('order_id', orderId).maybeSingle()
   const row = {
     order_id: orderId, email, status, method,
-    amount_cents: session.amount_total ?? null,
+    amount_cents: session.amount_total ?? null, ...split,
     paid_at: status === 'paid' ? new Date().toISOString() : null,
     stripe_session_id: session.id,
     stripe_payment_intent: typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id || null,

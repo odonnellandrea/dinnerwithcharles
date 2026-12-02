@@ -26,7 +26,7 @@ export default function OrdersList({
   orders, totalCount, loading, error, dates,
   search, setSearch, dateFilter, setDateFilter, statusFilter, setStatusFilter, paymentFilter, setPaymentFilter,
   paymentOf, orderTotal, isHousehold = () => false, setPayment, onDelivered, onUndelivered, onResend, onSendConfirmation, onCancel, onRefresh,
-  onExport, includeCancelled, setIncludeCancelled
+  onExport, onExportPayments, includeCancelled, setIncludeCancelled
 }) {
   const [open, setOpen] = useState({})
   const toggle = (id) => setOpen(prev => ({ ...prev, [id]: !prev[id] }))
@@ -151,7 +151,10 @@ export default function OrdersList({
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '12px', flexWrap: 'wrap' }}>
         <h2 style={{ color: 'var(--a-green)', margin: '0 0 4px 0' }}>Orders</h2>
-        <button onClick={onExport} style={{ ...quiet, color: 'var(--a-green)' }}>Export CSV</button>
+        <span>
+          <button onClick={onExport} style={{ ...quiet, color: 'var(--a-green)' }}>Export CSV</button>
+          {' · '}<button onClick={onExportPayments} title="Every payment received, with pre-tax and sales tax broken out" style={{ ...quiet, color: 'var(--a-green)' }}>Payments CSV (for the books)</button>
+        </span>
       </div>
       <p style={{ margin: '0 0 14px 0', fontSize: '13px', color: 'var(--a-muted)' }}>
         {loading ? 'Loading…' : `${plural(totalCount, 'order')} in all`}

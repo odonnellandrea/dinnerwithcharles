@@ -14,7 +14,7 @@ import CustomerPricing from './CustomerPricing'
 import Customers from './Customers'
 import OrdersList from './OrdersList'
 import GiftRequests from './GiftRequests'
-import { priceOrder, messengerFeeFor, pricingFor } from '../lib/pricing'
+import { priceOrder, messengerFeeFor, pricingFor, taxSplitCents } from '../lib/pricing'
 import { deliveryOptionLabel } from '../lib/deliveryOptions'
 import { orderNumber } from '../lib/orderNumber'
 import { nextMonday } from '../lib/deliveryDate'
@@ -344,7 +344,7 @@ export default function AdminApp({ onLogout, onOrder }) {
 
   const setPayment = async (order, status) => {
     const total = orderTotal(order)
-    const row = { order_id: order.order_id, email: order.email, status, method: payments[order.order_id]?.method || null, amount_cents: status === 'paid' ? Math.round(total.total * 100) : null, paid_at: status === 'paid' ? new Date().toISOString() : null, updated_at: new Date().toISOString() }
+    const row = { order_id: order.order_id, email: order.email, status, method: payments[order.order_id]?.method || null, amount_cents: status === 'paid' ? Math.round(total.total * 100) : null, pretax_cents: status === 'paid' ? taxSplitCents(total).pretax_cents : null, tax_cents: status === 'paid' ? taxSplitCents(total).tax_cents : null, paid_at: status === 'paid' ? new Date().toISOString() : null, updated_at: new Date().toISOString() }
     const before = payments[order.order_id]
     const { error } = await supabase.from('order_payments').upsert(row, { onConflict: 'order_id' })
     if (error) { alert('Could not save the payment: ' + (/order_payments/.test(error.message || '') ? 'run supabase/migrations/20261027_admin_tools.sql first.' : error.message)); return }
@@ -526,6 +526,36 @@ export default function AdminApp({ onLogout, onOrder }) {
     const a = document.createElement('a')
     a.href = url
     a.download = `orders-${new Date().toISOString().split('T')[0]}.csv`
+    a.click()
+  }
+
+  // For the accountant: one line per payment received (orders and gifts), with pre-tax and tax broken
+  // out. Pre-tax and tax come from the saved split; an older row without one is pre-tax only.
+  const exportPayments = () => {
+    const money = (cents) => cents == null ? '' : (Number(cents) / 100).toFixed(2)
+    const day = (iso) => iso ? String(iso).slice(0, 10) : ''
+    const lines = []
+    groupedOrders.forEach(order => {
+      const p = payments[order.order_id]
+      if (!p || p.status !== 'paid' || p.amount_cents == null) return
+      const pretax = p.pretax_cents ?? p.amount_cents, tax = p.tax_cents ?? 0
+      lines.push({ paid: day(p.paid_at), kind: 'Weekly order', who: order.customer_name, email: order.email, when: order.delivery_date, method: p.method || '', pretax, tax, total: p.amount_cents, ref: p.stripe_payment_intent || '', id: order.order_id })
+    })
+    giftRequests.forEach(g => {
+      if (g.status !== 'paid' || g.amount_cents == null) return
+      const pretax = g.pretax_cents ?? g.amount_cents, tax = g.tax_cents ?? 0
+      lines.push({ paid: day(g.paid_at), kind: `Gift · ${g.package_weeks} wk for ${g.recipient_name || ''}`, who: g.buyer_name || '', email: g.buyer_email || '', when: g.first_delivery || '', method: 'card', pretax, tax, total: g.amount_cents, ref: g.stripe_payment_intent || '', id: g.id })
+    })
+    lines.sort((a, b) => (a.paid || '').localeCompare(b.paid || ''))
+    const csv = [['Paid on', 'Type', 'Customer', 'Email', 'Delivery date', 'Method', 'Pre-tax', 'Sales tax', 'Total', 'Stripe payment', 'Order ID']]
+    lines.forEach(l => csv.push([l.paid, l.kind, l.who, l.email, l.when, l.method, money(l.pretax), money(l.tax), money(l.total), l.ref, l.id]))
+    const sum = (k) => lines.reduce((n, l) => n + Number(l[k] || 0), 0)
+    csv.push(['', 'Total', '', '', '', '', money(sum('pretax')), money(sum('tax')), money(sum('total')), '', ''])
+    const cell = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`
+    const blob = new Blob([csv.map(row => row.map(cell).join(',')).join('\n')], { type: 'text/csv' })
+    const a = document.createElement('a')
+    a.href = window.URL.createObjectURL(blob)
+    a.download = `payments-${new Date().toISOString().split('T')[0]}.csv`
     a.click()
   }
 
@@ -939,6 +969,7 @@ export default function AdminApp({ onLogout, onOrder }) {
             }}
             onRefresh={fetchOrders}
             onExport={() => exportToCSV(visibleOrders.flatMap(o => o.rows))}
+            onExportPayments={exportPayments}
             includeCancelled={includeCancelledInExport}
             setIncludeCancelled={setIncludeCancelledInExport}
           />

@@ -81,3 +81,13 @@ waiting on Zelle or cash that fits, by the account name in the memo or the sende
 amount, marks it paid and sends the confirmation. A receipt it can't place shows on This Week under
 "Zelle received, not yet matched", where you pick the order (or set it aside). Every receipt is kept
 in `zelle_receipts`, once per Chase transaction number.
+
+## For the accountant: pre-tax and tax on every payment
+
+Every payment is saved with its split (`order_payments.pretax_cents` / `tax_cents`, and the same on
+`gift_requests`), whoever records it: the card checkout, the Stripe webhook, the Zelle matcher or Mark
+paid in the admin. Orders → **Payments CSV (for the books)** downloads one line per payment received
+(weekly orders and gifts) with Paid on, Method, Pre-tax, Sales tax, Total and the Stripe payment ID,
+plus a totals row. The same numbers are stamped on each Stripe charge as metadata
+(`pretax_cents`, `tax_cents`, `food_cents`, `delivery_cents`), so Stripe's Payments export carries
+them too and the two can be reconciled. Payments from before December 7, 2026 are pre-tax only.

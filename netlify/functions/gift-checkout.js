@@ -32,6 +32,8 @@ export default async (req) => {
   if (Date.parse(r.created_at) < Date.now() - 7 * 24 * 60 * 60 * 1000) return json(410, { error: 'This request has expired. Please send it again.' })
 
   const price = giftTotal(r.package_weeks, r.first_delivery, Number(r.promo_savings) || 0)
+  // pretax/tax ride on the charge so Stripe's own export breaks them out too
+  const moneyMeta = { food_cents: String(Math.round(price.subtotal * 100)), delivery_cents: String(Math.round(price.delivery * 100)), tax_cents: String(Math.round(price.tax * 100)), pretax_cents: String(Math.round((price.subtotal + price.delivery) * 100)) }
   const siteUrl = process.env.URL || new URL(req.url).origin
   const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { httpClient: Stripe.createFetchHttpClient() })
   let session
@@ -42,8 +44,8 @@ export default async (req) => {
       customer_email: r.buyer_email,
       customer_creation: 'always',
       client_reference_id: `gift:${r.id}`,
-      metadata: { gift_request_id: r.id, email: r.buyer_email, recipient: r.recipient_name },
-      payment_intent_data: { metadata: { gift_request_id: r.id, email: r.buyer_email } },
+      metadata: { gift_request_id: r.id, email: r.buyer_email, recipient: r.recipient_name, ...moneyMeta },
+      payment_intent_data: { metadata: { gift_request_id: r.id, email: r.buyer_email, recipient: r.recipient_name, ...moneyMeta } },
       line_items: [
         { quantity: 1, price_data: { currency: 'usd', unit_amount: Math.round(price.subtotal * 100), product_data: {
           name: `Gift: ${r.package_weeks}-week package for ${r.recipient_name}`,

@@ -42,6 +42,13 @@ export function pricingFor(profile) {
 
 // discount (dollars) comes off the food only, never the messenger fee, and never below zero.
 // A complimentary order costs nothing at all.
+// The two numbers the accountant needs from any payment: what was charged before tax, and the tax.
+// Works on priceOrder() and giftTotal() results alike (both have total and tax).
+export const taxSplitCents = (price) => ({
+  pretax_cents: Math.round((Number(price.total) - Number(price.tax || 0)) * 100),
+  tax_cents: Math.round(Number(price.tax || 0) * 100)
+})
+
 export function priceOrder({ entreeCount, saladCount, addOnsCost = 0, messengerFee = 0, discount = 0, basePrice = BASE_PRICE, complimentary = false, payBy = null, deliveryDate = null }) {
   const extraEntrees = Math.max(0, entreeCount - BASE_ENTREES)
   const extraSalads = Math.max(0, saladCount - BASE_SALADS)

@@ -1,6 +1,6 @@
 import Stripe from 'stripe'
 import { createClient } from '@supabase/supabase-js'
-import { priceOrder, messengerFeeFor, pricingFor, TAX_LABEL } from '../../src/lib/pricing.js'
+import { priceOrder, messengerFeeFor, pricingFor, TAX_LABEL, taxSplitCents } from '../../src/lib/pricing.js'
 
 // POST /.netlify/functions/create-checkout  { order_id, pay_by: 'card' | 'bank' }
 // With the customer's Supabase token. Prices the order they just placed (card costs the card price),
@@ -51,6 +51,7 @@ export default async (req) => {
   const courierCents = Math.round(price.messengerFee * 100)
   const taxCents = Math.round(price.tax * 100)
   const delivery = rows[0].delivery_date
+  const moneyMeta = { food_cents: String(foodCents), delivery_cents: String(courierCents), tax_cents: String(taxCents), pretax_cents: String(foodCents + courierCents) }
   const summary = [plural(count('entree'), 'entrée'), plural(count('salad'), 'side'), count('addon') ? plural(count('addon'), 'add-on') : ''].filter(Boolean).join(', ')
 
   const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, { httpClient: Stripe.createFetchHttpClient() })
@@ -63,8 +64,9 @@ export default async (req) => {
       customer_email: user.email,
       customer_creation: 'always',
       client_reference_id: orderId,
-      metadata: { order_id: orderId, email: user.email, pay_by: payBy, delivery_date: delivery },
-      payment_intent_data: { metadata: { order_id: orderId, email: user.email, pay_by: payBy } },
+      // pretax/tax ride on the charge so Stripe's own export breaks them out too
+      metadata: { order_id: orderId, email: user.email, pay_by: payBy, delivery_date: delivery, ...moneyMeta },
+      payment_intent_data: { metadata: { order_id: orderId, email: user.email, pay_by: payBy, delivery_date: delivery, ...moneyMeta } },
       line_items: [
         { quantity: 1, price_data: { currency: 'usd', unit_amount: foodCents, product_data: { name: `Dinner with Charles · delivery ${longDate(delivery)}`, description: `${summary}${price.discount > 0 ? ` · referral discount applied` : ''}` } } },
         ...(courierCents > 0 ? [{ quantity: 1, price_data: { currency: 'usd', unit_amount: courierCents, product_data: { name: 'Messenger delivery (at cost)' } } }] : []),
@@ -82,7 +84,7 @@ export default async (req) => {
   if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
     const admin = createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
     const { error: payError } = await admin.from('order_payments').upsert({
-      order_id: orderId, email: user.email, status: 'unpaid', method: payBy, amount_cents: Math.round(price.total * 100),
+      order_id: orderId, email: user.email, status: 'unpaid', method: payBy, amount_cents: Math.round(price.total * 100), ...taxSplitCents(price),
       stripe_session_id: session.id, updated_at: new Date().toISOString()
     }, { onConflict: 'order_id' })
     if (payError) console.error('order_payments upsert failed:', payError)

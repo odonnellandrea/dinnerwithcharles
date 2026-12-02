@@ -85,7 +85,7 @@ export default function ThisWeek({ onOpenOrders }) {
       const pay = complimentary ? 'free' : 'unpaid' // default; the saved row wins at render time
       // Nothing is confirmed until it's paid. Orders placed before payments were recorded (no row) count as before.
       const awaiting = payments[o.order_id]?.status === 'unpaid' && !!payments[o.order_id]?.method && !complimentary
-      return { ...o, name: profile ? displayName(profile) : (o.name && !o.name.includes('@') ? o.name : o.email), entrees: count('entree'), sides: count('salad'), addons: count('addon'), total: price.total, food: price.complimentary ? 0 : price.total - price.messengerFee, complimentary, pay, household: profile?.household === true, awaiting, phone: profile?.phone_number || profile?.delivery_phone || '',
+      return { ...o, name: profile ? displayName(profile) : (o.name && !o.name.includes('@') ? o.name : o.email), entrees: count('entree'), sides: count('salad'), addons: count('addon'), total: price.total, tax: price.tax, food: price.complimentary ? 0 : price.total - price.messengerFee, complimentary, pay, household: profile?.household === true, awaiting, phone: profile?.phone_number || profile?.delivery_phone || '',
         allergies: (profile?.allergies || '').trim(), health: (profile?.health_restrictions || '').trim(), preferences: (profile?.preference_restrictions || '').trim() }
     }).sort((a, b) => a.name.localeCompare(b.name))
 
@@ -143,7 +143,7 @@ export default function ThisWeek({ onOpenOrders }) {
   }
 
   const setPayment = async (o, status, method) => {
-    const row = { order_id: o.order_id, email: o.email, status, method: method || payments[o.order_id]?.method || null, amount_cents: status === 'paid' ? Math.round(o.total * 100) : null, paid_at: status === 'paid' ? new Date().toISOString() : null, updated_at: new Date().toISOString() }
+    const row = { order_id: o.order_id, email: o.email, status, method: method || payments[o.order_id]?.method || null, amount_cents: status === 'paid' ? Math.round(o.total * 100) : null, pretax_cents: status === 'paid' ? Math.round((o.total - (o.tax || 0)) * 100) : null, tax_cents: status === 'paid' ? Math.round((o.tax || 0) * 100) : null, paid_at: status === 'paid' ? new Date().toISOString() : null, updated_at: new Date().toISOString() }
     const wasUnpaid = (payments[o.order_id]?.status || 'unpaid') !== 'paid'
     const { error: saveError } = await supabase.from('order_payments').upsert(row, { onConflict: 'order_id' })
     if (saveError) { alert('Could not save the payment: ' + saveError.message); return }

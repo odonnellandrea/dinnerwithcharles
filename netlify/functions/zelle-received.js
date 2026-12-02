@@ -1,6 +1,6 @@
 import { Resend } from 'resend'
 import { createClient } from '@supabase/supabase-js'
-import { priceOrder, messengerFeeFor, pricingFor } from '../../src/lib/pricing.js'
+import { priceOrder, messengerFeeFor, pricingFor, taxSplitCents } from '../../src/lib/pricing.js'
 import { sendOrderEmails } from '../lib/orderEmails.js'
 import { matchReceipt, parseChaseZelle } from '../lib/zelleMatch.js'
 
@@ -53,7 +53,7 @@ export default async (req) => {
     const { basePrice, complimentary } = pricingFor(profile)
     const price = priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee: messengerFeeFor(profile), discount, basePrice, complimentary, payBy: w.method, deliveryDate: live[0].delivery_date })
     const name = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || profile?.name || live[0].customer_name || ''
-    candidates.push({ order_id: w.order_id, email: live[0].email, name, expected_cents: Math.round(price.total * 100), delivery_date: live[0].delivery_date })
+    candidates.push({ order_id: w.order_id, email: live[0].email, name, expected_cents: Math.round(price.total * 100), delivery_date: live[0].delivery_date, ...taxSplitCents(price) })
   }
 
   const { match, reason, possible } = matchReceipt(receipt, candidates)
@@ -67,7 +67,7 @@ export default async (req) => {
   // Mark the order paid (this is what confirms it) and send the confirmation once
   const { data: before } = await admin.from('order_payments').select('status').eq('order_id', match.order_id).maybeSingle()
   const row = {
-    order_id: match.order_id, email: match.email, status: 'paid', method: 'zelle', amount_cents: receipt.amount_cents,
+    order_id: match.order_id, email: match.email, status: 'paid', method: 'zelle', amount_cents: receipt.amount_cents, pretax_cents: match.pretax_cents, tax_cents: match.tax_cents,
     paid_at: new Date().toISOString(), note: `Zelle from ${receipt.sender}${receipt.memo ? ` · memo "${receipt.memo}"` : ''} · txn ${receipt.transaction}`, updated_at: new Date().toISOString()
   }
   const { error: payError } = await admin.from('order_payments').upsert(row, { onConflict: 'order_id' })
