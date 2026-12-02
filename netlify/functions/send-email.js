@@ -2,7 +2,7 @@ import { Resend } from 'resend'
 import { isAdminEmail } from '../../src/lib/admins.js'
 import { createClient } from '@supabase/supabase-js'
 import { orderConfirmationEmail, orderNoticeEmail, reheatGuideEmail, approvedEmail, menuLiveEmail } from '../emails/templates.js'
-import { messengerFeeFor, pricingFor } from '../../src/lib/pricing.js'
+import { messengerFeeFor, pricingFor, priceOrder, taxSplitCents } from '../../src/lib/pricing.js'
 import { PREFS_SET_COLUMN, isMissingPrefsColumn } from '../../src/lib/notificationConsent.js'
 import { fetchSheetMenu } from '../../src/lib/sheetMenu.js'
 
@@ -205,7 +205,11 @@ export default async (req) => {
     const method = ['zelle', 'cash', 'card'].includes(payByRequest) ? payByRequest : null
     if (method && !byAdmin && payRow?.status !== 'paid' && payRow?.status !== 'processing' && process.env.SUPABASE_SERVICE_ROLE_KEY) {
       const admin = createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
-      await admin.from('order_payments').upsert({ order_id: orderId, email: customerEmail, status: 'unpaid', method, stripe_session_id: null, updated_at: new Date().toISOString() }, { onConflict: 'order_id' })
+      // The amount due (with tax) goes on the row so the site can tell the customer what to send
+      const count = (type) => rows.filter(r => r.item_type === type).reduce((n, r) => n + Number(r.quantity || 0), 0)
+      const addOnsCost = rows.filter(r => r.item_type === 'addon').reduce((n, r) => n + Number(r.total_order_price || 0) * Number(r.quantity || 0), 0)
+      const due = priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee, discount, basePrice, complimentary, payBy: method, deliveryDate: rows[0].delivery_date })
+      await admin.from('order_payments').upsert({ order_id: orderId, email: customerEmail, status: 'unpaid', method, amount_cents: Math.round(due.total * 100), ...taxSplitCents(due), stripe_session_id: null, updated_at: new Date().toISOString() }, { onConflict: 'order_id' })
       await supabase.from('users').update({ pay_by: method }).eq('id', user.id)
       payRow = { method, status: 'unpaid' }
     }

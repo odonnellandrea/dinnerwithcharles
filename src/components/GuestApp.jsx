@@ -658,7 +658,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
         <strong>Your order for {formatDeliveryDate(awaitingOrders[0].delivery_date)} isn’t confirmed yet.</strong>{' '}
         {payments[awaitingOrders[0].order_id]?.method === 'card'
           ? 'The card payment didn’t finish, so the kitchen hasn’t counted it. Pay now to confirm it, or pay by Zelle or cash instead.'
-          : `It’s confirmed as soon as your payment arrives: ${PAY_HOW}, with “${profileName || 'your name'}” in the memo so we can match it. Or pay by card now.`}
+          : `It’s confirmed as soon as your payment${payments[awaitingOrders[0].order_id]?.amount_cents ? ` of $${(payments[awaitingOrders[0].order_id].amount_cents / 100).toFixed(2)} (tax included)` : ''} arrives: ${PAY_HOW}, with “${profileName || 'your name'}” in the memo so we can match it. Or pay by card now.`}
       </p>
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
         <button onClick={() => startCheckout(awaitingOrders[0].order_id, 'card')} disabled={paying} style={{ padding: '8px 14px', background: 'var(--a-green)', color: 'var(--a-cream)', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: '600', fontFamily: 'inherit' }}>{payments[awaitingOrders[0].order_id]?.method === 'card' ? 'Pay now' : 'Pay by card instead'}</button>
