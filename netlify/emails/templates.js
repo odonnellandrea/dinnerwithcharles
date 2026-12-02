@@ -270,12 +270,12 @@ export function menuLiveEmail({ profile, settings, siteUrl, menu = null }) {
 
   const body = `
     ${eyebrow("This week's menu")}
-    <h1 style="margin:0 0 20px 0;font-size:28px;line-height:1.25;font-weight:600;color:${GREEN};">${greet('The menu is live', name)}</h1>
-    <p style="margin:0;font-size:16px;line-height:1.7;">This week's menu is up on the site. Take a look and get your order in${closes ? ` by ${closes}` : ''}.</p>
+    <h1 style="margin:0 0 20px 0;font-size:28px;line-height:1.25;font-weight:600;color:${GREEN};">${greet('This week’s menu is ready for you', name)}</h1>
+    <p style="margin:0;font-size:16px;line-height:1.7;">We’ve just put next week’s dishes up on the site and we think you’ll like them. Have a look when you have a moment${closes ? `, and send us your picks by ${closes}` : ''}.</p>
     ${notes.length ? `
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 0 0;">
       <tr><td style="background:${CREAM};border-left:3px solid ${GOLD};padding:18px 22px;font-family:${FONT};">
-        <p style="margin:0 0 8px 0;font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:${GOLD};font-weight:600;">This week</p>
+        <p style="margin:0 0 8px 0;font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:${GOLD};font-weight:600;">A note from our kitchen</p>
         ${notes.map((t, i) => `<p style="margin:${i ? '12px' : '0'} 0 0 0;font-size:15px;line-height:1.7;color:#333333;">${escapeHtml(t)}</p>`).join('')}
       </td></tr>
     </table>` : ''}
@@ -287,10 +287,11 @@ export function menuLiveEmail({ profile, settings, siteUrl, menu = null }) {
     <div style="margin:32px 0 0 0;">
       ${button(siteUrl, 'See the menu and order')}
     </div>
+    <p style="margin:32px 0 0 0;font-size:16px;line-height:1.7;">We can’t wait to cook for you.<br>Rob, Andy and Charles</p>
     <p style="margin:40px 0 0 0;font-size:13px;line-height:1.7;color:#999999;">You're getting this because you asked for weekly menu announcements. You can change that any time in Settings.</p>`
 
   return {
-    subject: `This week's menu is live`,
+    subject: `This week’s menu is ready for you`,
     html: layout({ siteUrl, preheader: `Delivery ${deliveryDate}. Order${closes ? ` by ${closes}` : ' now'}.`, body })
   }
 }
