@@ -262,6 +262,19 @@ const formatCloseTime = (iso) => {
   return `${date} at ${time}`
 }
 
+// One paragraph of the kitchen note. Lines starting with "- " become bullets; a bullet's text up to
+// the first colon is its bold lead ("- Sales tax: New York asks us...").
+function noteBlock(text, i) {
+  const lines = String(text).split('\n').map(l => l.trim()).filter(Boolean)
+  const style = `font-size:15px;line-height:1.7;color:#333333;`
+  if (!lines.every(l => l.startsWith('- '))) return `<p style="margin:${i ? '12px' : '0'} 0 0 0;${style}">${escapeHtml(lines.join(' '))}</p>`
+  const items = lines.map(l => {
+    const body = l.slice(2).trim(), m = body.match(/^([^:]{2,40}):\s*(.*)$/s)
+    return `<li style="margin:0 0 10px 0;${style}">${m ? `<strong style="color:${GREEN};">${escapeHtml(m[1])}.</strong> ${escapeHtml(m[2])}` : escapeHtml(body)}</li>`
+  }).join('')
+  return `<ul style="margin:${i ? '12px' : '0'} 0 0 0;padding:0 0 0 20px;">${items}</ul>`
+}
+
 export function menuLiveEmail({ profile, settings, siteUrl, menu = null }) {
   const name = firstName(profile.first_name || profile.name)
   const deliveryDate = formatDeliveryDate(settings.delivery_date)
@@ -276,7 +289,7 @@ export function menuLiveEmail({ profile, settings, siteUrl, menu = null }) {
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 0 0;">
       <tr><td style="background:${CREAM};border-left:3px solid ${GOLD};padding:18px 22px;font-family:${FONT};">
         <p style="margin:0 0 8px 0;font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:${GOLD};font-weight:600;">A note from our kitchen</p>
-        ${notes.map((t, i) => `<p style="margin:${i ? '12px' : '0'} 0 0 0;font-size:15px;line-height:1.7;color:#333333;">${escapeHtml(t)}</p>`).join('')}
+        ${notes.map((t, i) => noteBlock(t, i)).join('')}
       </td></tr>
     </table>` : ''}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 0 0;">
