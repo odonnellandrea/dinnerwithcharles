@@ -46,6 +46,9 @@ const formatCloseDatetime = (iso) => {
 // Codes entered on the join form still apply on their own.
 const CHECKOUT_CODES = true
 
+// What a customer sees when the card page can't open. The reason is logged, not shown.
+const CARD_UNAVAILABLE = 'Card payments aren’t available right now. Your order is saved: you can pay by Zelle or cash, or try the card again from Order History shortly.'
+
 export default function GuestApp({ user, onLogout, onAdmin }) {
   const [screen, setScreen] = useState('menu')
   const [menuItems, setMenuItems] = useState([])
@@ -364,11 +367,11 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
         body: JSON.stringify({ order_id: orderId, pay_by: method })
       })
       const body = await res.json().catch(() => ({}))
-      if (!res.ok || !body.url) { alert('We couldn’t open the payment page: ' + (body.error || res.status) + '. Your order is saved; you can pay from Order History.'); return false }
+      if (!res.ok || !body.url) { console.error('Card checkout failed:', body.error || res.status); alert(CARD_UNAVAILABLE); return false }
       window.location.assign(body.url)
       return true
     } catch (err) {
-      alert('We couldn’t open the payment page: ' + err.message + '. Your order is saved; you can pay from Order History.')
+      console.error('Card checkout failed:', err); alert(CARD_UNAVAILABLE)
       return false
     } finally {
       setPaying(false)

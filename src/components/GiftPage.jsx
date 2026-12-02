@@ -132,7 +132,7 @@ export default function GiftPage() {
     } catch (err) {
       console.error('Gift payment failed to start:', err)
       setUnpaidId(id)
-      setFailed(`Your request is saved, but we couldn’t open the payment page (${err.message}). Please try again, or write to us at info@dinnerwithcharles.com and we’ll arrange it personally.`)
+      console.error('Gift checkout failed:', err); setFailed('Your request is saved, but we couldn’t open the payment page. Please try again in a moment, or write to us at info@dinnerwithcharles.com and we’ll arrange it personally.')
     }
     setSending(false)
   }
