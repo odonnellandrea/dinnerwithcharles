@@ -352,7 +352,7 @@ export default function AdminApp({ onLogout, onOrder }) {
       received = askReceived({ price: total, name: order.customer_name })
       if (!received) return
     }
-    const row = { order_id: order.order_id, email: order.email, status, method: payments[order.order_id]?.method || null, amount_cents: null, pretax_cents: null, tax_cents: null, paid_at: status === 'paid' ? new Date().toISOString() : null, updated_at: new Date().toISOString() }
+    const row = { order_id: order.order_id, email: order.email, status, method: payments[order.order_id]?.method || null, amount_cents: null, pretax_cents: null, tax_cents: null, paid_at: status === 'paid' ? (payments[order.order_id]?.status === 'paid' && payments[order.order_id].paid_at ? payments[order.order_id].paid_at : new Date().toISOString()) : null, paid_via: status === 'paid' ? 'manual' : null, zelle_txn: status === 'paid' ? (payments[order.order_id]?.zelle_txn || null) : null, updated_at: new Date().toISOString() }
     if (received) {
       Object.assign(row, received.snapshot)
       if (received.deliveryOverrideCents != null) row.delivery_override_cents = received.deliveryOverrideCents
@@ -554,19 +554,19 @@ export default function AdminApp({ onLogout, onOrder }) {
       const p = payments[order.order_id]
       if (!p || p.status !== 'paid' || p.amount_cents == null) return
       const pretax = p.pretax_cents ?? p.amount_cents, tax = p.tax_cents ?? 0
-      lines.push({ paid: day(p.paid_at), kind: 'Weekly order', who: order.customer_name, email: order.email, when: order.delivery_date, method: p.method || '', pretax, tax, total: p.amount_cents, food: p.food_cents, delivery: p.delivery_cents, discount: p.discount_cents, due: p.due_cents ?? p.amount_cents, ref: p.stripe_payment_intent || '', id: order.order_id })
+      lines.push({ paid: day(p.paid_at), kind: 'Weekly order', who: order.customer_name, email: order.email, when: order.delivery_date, method: p.method || '', pretax, tax, total: p.amount_cents, food: p.food_cents, delivery: p.delivery_cents, discount: p.discount_cents, due: p.due_cents ?? p.amount_cents, ref: p.stripe_payment_intent || '', via: p.paid_via || (p.stripe_payment_intent ? 'stripe' : 'manual'), txn: p.zelle_txn || '', id: order.order_id })
     })
     giftRequests.forEach(g => {
       if (g.status !== 'paid' || g.amount_cents == null) return
       const pretax = g.pretax_cents ?? g.amount_cents, tax = g.tax_cents ?? 0
-      lines.push({ paid: day(g.paid_at), kind: `Gift · ${g.package_weeks} wk for ${g.recipient_name || ''}`, who: g.buyer_name || '', email: g.buyer_email || '', when: g.first_delivery || '', method: 'card', pretax, tax, total: g.amount_cents, food: null, delivery: null, discount: null, due: g.amount_cents, ref: g.stripe_payment_intent || '', id: g.id })
+      lines.push({ paid: day(g.paid_at), kind: `Gift · ${g.package_weeks} wk for ${g.recipient_name || ''}`, who: g.buyer_name || '', email: g.buyer_email || '', when: g.first_delivery || '', method: 'card', pretax, tax, total: g.amount_cents, food: null, delivery: null, discount: null, due: g.amount_cents, ref: g.stripe_payment_intent || '', via: 'stripe', txn: '', id: g.id })
     })
     lines.sort((a, b) => (a.paid || '').localeCompare(b.paid || ''))
     // Food and Delivery split the pre-tax amount; Amount due is what the order cost, Total is what arrived, Difference is received minus due (older payments without a saved amount due count as paid in full)
-    const csv = [['Paid on', 'Type', 'Customer', 'Email', 'Delivery date', 'Method', 'Food (after discount)', 'Delivery fee', 'Pre-tax', 'Sales tax', 'Amount due', 'Total received', 'Difference', 'Stripe payment', 'Order ID']]
-    lines.forEach(l => csv.push([l.paid, l.kind, l.who, l.email, l.when, l.method, money(l.food), money(l.delivery), money(l.pretax), money(l.tax), money(l.due), money(l.total), money(l.total - l.due), l.ref, l.id]))
+    const csv = [['Paid on', 'Type', 'Customer', 'Email', 'Delivery date', 'Method', 'Food (after discount)', 'Delivery fee', 'Pre-tax', 'Sales tax', 'Amount due', 'Total received', 'Difference', 'Paid via', 'Zelle transaction #', 'Stripe payment', 'Order ID']]
+    lines.forEach(l => csv.push([l.paid, l.kind, l.who, l.email, l.when, l.method, money(l.food), money(l.delivery), money(l.pretax), money(l.tax), money(l.due), money(l.total), money(l.total - l.due), ({ auto: 'Zelle matched automatically', receipt: 'Zelle matched from receipt', manual: 'Marked by hand', stripe: 'Stripe' })[l.via] || l.via, l.txn, l.ref, l.id]))
     const sum = (k) => lines.reduce((n, l) => n + Number(l[k] || 0), 0)
-    csv.push(['', 'Total', '', '', '', '', money(sum('food')), money(sum('delivery')), money(sum('pretax')), money(sum('tax')), money(sum('due')), money(sum('total')), money(lines.reduce((n, l) => n + l.total - l.due, 0)), '', ''])
+    csv.push(['', 'Total', '', '', '', '', money(sum('food')), money(sum('delivery')), money(sum('pretax')), money(sum('tax')), money(sum('due')), money(sum('total')), money(lines.reduce((n, l) => n + l.total - l.due, 0)), '', '', '', ''])
     const cell = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`
     const blob = new Blob([csv.map(row => row.map(cell).join(',')).join('\n')], { type: 'text/csv' })
     const a = document.createElement('a')

@@ -56,7 +56,28 @@ export default async (req) => {
     candidates.push({ order_id: w.order_id, email: live[0].email, name, expected_cents: Math.round(price.total * 100), delivery_date: live[0].delivery_date, price })
   }
 
-  const { match, reason, possible } = matchReceipt(receipt, candidates)
+  let { match, reason, possible } = matchReceipt(receipt, candidates)
+
+  // Nothing waiting fits: it may be money for an order already marked paid by hand. Tie them together
+  // (no change to the order, no email) so the books show that payment as verified. Name AND amount only.
+  if (!match) {
+    const { data: handPaid } = await admin.from('order_payments').select('order_id, email, amount_cents, note').eq('status', 'paid').in('method', ['zelle', 'cash']).is('zelle_txn', null)
+    const linkable = []
+    for (const w of handPaid || []) {
+      const { data: rows } = await admin.from('Orders').select('delivery_date, status').eq('order_id', w.order_id)
+      const live = (rows || []).filter(r => r.status !== 'cancelled')
+      if (!live.length || live[0].delivery_date < weekAgo) continue
+      const { data: profile } = await admin.from('users').select('*').ilike('email', w.email).maybeSingle()
+      linkable.push({ order_id: w.order_id, name: [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || profile?.name || '', expected_cents: w.amount_cents, note: w.note })
+    }
+    const linked = matchReceipt(receipt, linkable)
+    if (linked.match && linked.reason !== 'amount alone') {
+      const note = `${linked.match.note ? linked.match.note + ' · ' : ''}Zelle seen: ${receipt.sender}${receipt.memo ? ` · memo "${receipt.memo}"` : ''} · txn ${receipt.transaction}`
+      await admin.from('order_payments').update({ zelle_txn: receipt.transaction, note, updated_at: new Date().toISOString() }).eq('order_id', linked.match.order_id)
+      await admin.from('zelle_receipts').insert({ transaction: receipt.transaction, sender: receipt.sender, amount_cents: receipt.amount_cents, memo: receipt.memo || null, sent_on: receipt.sent_on || null, status: 'matched', order_id: linked.match.order_id, note: 'Linked to an order already marked paid' })
+      return json(200, { matched: true, linked: true, order_id: linked.match.order_id, name: linked.match.name, reason: linked.reason })
+    }
+  }
   const base = { transaction: receipt.transaction, sender: receipt.sender, amount_cents: receipt.amount_cents, memo: receipt.memo || null, sent_on: receipt.sent_on || null }
 
   if (!match) {
@@ -70,7 +91,7 @@ export default async (req) => {
   const fit = receipt.amount_cents !== match.expected_cents ? deliveryForReceived(match.price, receipt.amount_cents) : null
   const priced = fit ? { ...match.price, messengerFee: fit.delivery_cents / 100, tax: (fit.total_cents - Math.round((match.price.subtotal - match.price.discount) * 100) - fit.delivery_cents) / 100, total: fit.total_cents / 100 } : match.price
   const row = {
-    order_id: match.order_id, email: match.email, status: 'paid', method: 'zelle', ...paymentSnapshot(priced), amount_cents: receipt.amount_cents, ...(fit ? { delivery_override_cents: fit.delivery_cents } : {}),
+    order_id: match.order_id, email: match.email, status: 'paid', method: 'zelle', ...paymentSnapshot(priced), paid_via: 'auto', zelle_txn: receipt.transaction, amount_cents: receipt.amount_cents, ...(fit ? { delivery_override_cents: fit.delivery_cents } : {}),
     paid_at: new Date().toISOString(), note: `Zelle from ${receipt.sender}${receipt.memo ? ` · memo "${receipt.memo}"` : ''} · txn ${receipt.transaction}`, updated_at: new Date().toISOString()
   }
   const { error: payError } = await admin.from('order_payments').upsert(row, { onConflict: 'order_id' })

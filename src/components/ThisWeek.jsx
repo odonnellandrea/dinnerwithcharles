@@ -126,16 +126,19 @@ export default function ThisWeek({ onOpenOrders }) {
   const payOf = (o) => payments[o.order_id]?.status || o.pay
   const methodOf = (o) => ({ card: 'card', bank: 'bank', zelle: 'Zelle', cash: 'cash' }[payments[o.order_id]?.method] || '')
   const paidOn = (o) => payments[o.order_id]?.paid_at
+  // For Zelle and cash: was the money actually seen (a Chase transaction tied to it), or did you mark it by hand?
+  const verifiedTag = (o) => { const p = payments[o.order_id]; if (!p || !['zelle', 'cash'].includes(p.method) || p.status !== 'paid') return ''; return p.zelle_txn ? ' ✓ Zelle seen' : p.paid_via === 'stripe' ? '' : ' · by hand' }
   // A Zelle the site couldn't place: the admin picks the order it paid for (which marks it paid and
   // sends the confirmation), or sets it aside
   const applyReceipt = async (r) => {
     const chosen = receiptPick[r.id] || r.possible_order_ids?.[0] || ''
     const o = ordered.find(x => x.order_id === chosen)
     if (!o) { alert('Choose the order this payment is for.'); return }
-    const done = await setPayment(o, 'paid', 'zelle', { defaultCents: r.amount_cents })
+    const wasPaid = payOf(o) === 'paid'
+    const done = await setPayment(o, 'paid', 'zelle', { defaultCents: r.amount_cents, via: 'receipt' })
     if (!done) return
-    await supabase.from('zelle_receipts').update({ status: 'matched', order_id: o.order_id, note: 'Matched by hand' }).eq('id', r.id)
-    await supabase.from('order_payments').update({ note: `Zelle from ${r.sender}${r.memo ? ` · memo "${r.memo}"` : ''} · txn ${r.transaction}` }).eq('order_id', o.order_id)
+    await supabase.from('zelle_receipts').update({ status: 'matched', order_id: o.order_id, note: wasPaid ? 'Linked to an order already marked paid' : 'Matched by hand' }).eq('id', r.id)
+    await supabase.from('order_payments').update({ paid_via: 'receipt', zelle_txn: r.transaction || null, note: `Zelle from ${r.sender}${r.memo ? ` · memo "${r.memo}"` : ''} · txn ${r.transaction}` }).eq('order_id', o.order_id)
     setReceipts(prev => prev.filter(x => x.id !== r.id))
   }
   const dismissReceipt = async (r) => {
@@ -152,7 +155,9 @@ export default function ThisWeek({ onOpenOrders }) {
       received = askReceived({ price: o.price, name: o.name, defaultCents: opts.defaultCents })
       if (!received) return false
     }
-    const row = { order_id: o.order_id, email: o.email, status, method: method || payments[o.order_id]?.method || null, amount_cents: null, pretax_cents: null, tax_cents: null, paid_at: status === 'paid' ? new Date().toISOString() : null, updated_at: new Date().toISOString() }
+    const existing = payments[o.order_id]
+    const row = { order_id: o.order_id, email: o.email, status, method: method || existing?.method || null, amount_cents: null, pretax_cents: null, tax_cents: null, paid_at: status === 'paid' ? (existing?.status === 'paid' && existing.paid_at ? existing.paid_at : new Date().toISOString()) : null, paid_via: status === 'paid' ? (opts.via || 'manual') : null, updated_at: new Date().toISOString() }
+    if (status !== 'paid') row.zelle_txn = null
     if (received) {
       Object.assign(row, received.snapshot)
       if (received.deliveryOverrideCents != null) row.delivery_override_cents = received.deliveryOverrideCents
@@ -327,7 +332,7 @@ export default function ThisWeek({ onOpenOrders }) {
           {receipts.length > 0 && (
             <div style={{ ...card, border: '1px solid var(--a-green)' }}>
               <h3 style={{ color: 'var(--a-green)', margin: '0 0 4px 0', fontSize: '16px' }}>Zelle received, not yet matched ({receipts.length})</h3>
-              <p style={{ margin: '0 0 10px 0', fontSize: '12px', color: 'var(--a-muted)' }}>Money that arrived but didn’t line up with one order on its own. Pick the order it pays for and the site marks it paid and sends the confirmation.</p>
+              <p style={{ margin: '0 0 10px 0', fontSize: '12px', color: 'var(--a-muted)' }}>Money that arrived but didn’t line up with one order on its own. Pick the order it pays for. An unpaid order is marked paid and confirmed; one you already marked paid is just tied to this payment, so it shows as verified.</p>
               {receipts.map(r => (
                 <div key={r.id} style={{ padding: '10px 0', borderTop: '1px solid var(--a-hair)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
@@ -337,9 +342,9 @@ export default function ThisWeek({ onOpenOrders }) {
                   <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center', marginTop: '8px' }}>
                     <select value={receiptPick[r.id] || (r.possible_order_ids?.[0] || '')} onChange={e => setReceiptPick(p => ({ ...p, [r.id]: e.target.value }))} style={{ flex: 1, minWidth: '200px', padding: '7px 10px', border: '1px solid var(--a-border)', background: 'var(--a-surface)', color: 'var(--a-ink)', fontSize: '13px', fontFamily: 'inherit' }}>
                       <option value="">Which order is this for?</option>
-                      {ordered.filter(o => payOf(o) !== 'paid').map(o => <option key={o.order_id} value={o.order_id}>{o.name} · ${o.total.toFixed(2)}{o.awaiting ? ' · awaiting' : ''}</option>)}
+                      {ordered.filter(o => payOf(o) !== 'free').map(o => <option key={o.order_id} value={o.order_id}>{o.name} · ${o.total.toFixed(2)}{o.awaiting ? ' · awaiting' : payOf(o) === 'paid' ? ' · already marked paid' : ''}</option>)}
                     </select>
-                    <button onClick={() => applyReceipt(r)} style={{ padding: '7px 14px', background: 'var(--a-green)', color: 'var(--a-cream)', border: 'none', cursor: 'pointer', fontSize: '13px', fontWeight: '600', fontFamily: 'inherit' }}>Mark that order paid</button>
+                    <button onClick={() => applyReceipt(r)} style={{ padding: '7px 14px', background: 'var(--a-green)', color: 'var(--a-cream)', border: 'none', cursor: 'pointer', fontSize: '13px', fontWeight: '600', fontFamily: 'inherit' }}>Match to that order</button>
                     <button onClick={() => dismissReceipt(r)} style={quietLink}>Set aside</button>
                   </div>
                 </div>
@@ -393,7 +398,7 @@ export default function ThisWeek({ onOpenOrders }) {
                   </p>
                   <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '7px', alignItems: 'center' }}>
                     {delivered ? pill('Delivered', 'done') : pill('Not delivered', 'soft')}
-                    {pay === 'paid' ? pill(`Paid${methodOf(o) ? ' · ' + methodOf(o) : ''}`, 'done')
+                    {pay === 'paid' ? pill(`Paid${methodOf(o) ? ' · ' + methodOf(o) : ''}${verifiedTag(o)}`, 'done')
                       : pay === 'processing' ? pill('Bank transfer on its way', 'soft')
                       : pay === 'free' ? pill('Free', 'done')
                       : pill(methodOf(o) ? `Awaiting payment · ${methodOf(o)}` : 'Unpaid', 'warn')}
