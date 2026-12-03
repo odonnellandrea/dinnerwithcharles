@@ -2,7 +2,7 @@ import { Resend } from 'resend'
 import { isAdminEmail } from '../../src/lib/admins.js'
 import { createClient } from '@supabase/supabase-js'
 import { orderConfirmationEmail, orderNoticeEmail, reheatGuideEmail, approvedEmail, menuLiveEmail } from '../emails/templates.js'
-import { messengerFeeFor, pricingFor, priceOrder, taxSplitCents } from '../../src/lib/pricing.js'
+import { deliveryFeeFor, pricingFor, priceOrder, paymentSnapshot } from '../../src/lib/pricing.js'
 import { PREFS_SET_COLUMN, isMissingPrefsColumn } from '../../src/lib/notificationConsent.js'
 import { fetchSheetMenu } from '../../src/lib/sheetMenu.js'
 
@@ -188,7 +188,11 @@ export default async (req) => {
     const { data: profile } = byAdmin
       ? await supabase.from('users').select('*').ilike('email', customerEmail).maybeSingle()
       : await supabase.from('users').select('*').eq('id', user.id).maybeSingle()
-    const messengerFee = messengerFeeFor(profile)
+    // How this order is being paid, and any delivery adjustment fixed on it (Zelle or cash orders confirm
+    // straight away with instructions; card and bank orders are confirmed by the Stripe webhook instead).
+    // Missing row = Zelle/cash.
+    let { data: payRow } = await supabase.from('order_payments').select('method, status, delivery_override_cents').eq('order_id', orderId).maybeSingle()
+    const messengerFee = deliveryFeeFor(profile, payRow)
     // Referral discounts taken off this order (redeem_discounts runs just before this email is sent).
     // If the table isn't there yet, there is simply no discount to show.
     const { data: discounts } = await supabase.from('order_discounts').select('amount_cents, code, kind').eq('order_id', orderId)
@@ -196,9 +200,6 @@ export default async (req) => {
     const discount = (discounts || []).reduce((n, d) => n + Number(d.amount_cents || 0), 0) / 100
     const discountCodes = [...new Set((discounts || []).map(d => d.code).filter(Boolean))]
     const { basePrice, complimentary } = pricingFor(profile)
-    // How this order is being paid (Zelle or cash orders confirm straight away with instructions;
-    // card and bank orders are confirmed by the Stripe webhook instead). Missing row = Zelle/cash.
-    let { data: payRow } = await supabase.from('order_payments').select('method, status').eq('order_id', orderId).maybeSingle()
     // "I'll pay by Zelle instead": an unfinished card order becomes a hand-settled one
     // The customer says how they'll pay (zelle covers Zelle and cash). Nothing is confirmed
     // until it's paid, so the row starts unpaid and the admin's Mark paid (or Stripe) finishes it.
@@ -209,7 +210,7 @@ export default async (req) => {
       const count = (type) => rows.filter(r => r.item_type === type).reduce((n, r) => n + Number(r.quantity || 0), 0)
       const addOnsCost = rows.filter(r => r.item_type === 'addon').reduce((n, r) => n + Number(r.total_order_price || 0) * Number(r.quantity || 0), 0)
       const due = priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee, discount, basePrice, complimentary, payBy: method, deliveryDate: rows[0].delivery_date })
-      await admin.from('order_payments').upsert({ order_id: orderId, email: customerEmail, status: 'unpaid', method, amount_cents: Math.round(due.total * 100), ...taxSplitCents(due), stripe_session_id: null, updated_at: new Date().toISOString() }, { onConflict: 'order_id' })
+      await admin.from('order_payments').upsert({ order_id: orderId, email: customerEmail, status: 'unpaid', method, amount_cents: Math.round(due.total * 100), ...paymentSnapshot(due), stripe_session_id: null, updated_at: new Date().toISOString() }, { onConflict: 'order_id' })
       await supabase.from('users').update({ pay_by: method }).eq('id', user.id)
       payRow = { method, status: 'unpaid' }
     }

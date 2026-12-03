@@ -1,6 +1,6 @@
 import { Resend } from 'resend'
 import { createClient } from '@supabase/supabase-js'
-import { priceOrder, messengerFeeFor, pricingFor, taxSplitCents } from '../../src/lib/pricing.js'
+import { priceOrder, deliveryFeeFor, deliveryForReceived, pricingFor, paymentSnapshot } from '../../src/lib/pricing.js'
 import { sendOrderEmails } from '../lib/orderEmails.js'
 import { matchReceipt, parseChaseZelle } from '../lib/zelleMatch.js'
 
@@ -38,7 +38,7 @@ export default async (req) => {
 
   // Orders waiting on Zelle or cash, delivering from a week ago onward, with what each should cost
   const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10)
-  const { data: waiting, error: waitError } = await admin.from('order_payments').select('order_id, email, status, method').eq('status', 'unpaid').in('method', ['zelle', 'cash'])
+  const { data: waiting, error: waitError } = await admin.from('order_payments').select('order_id, email, status, method, delivery_override_cents').eq('status', 'unpaid').in('method', ['zelle', 'cash'])
   if (waitError) return json(500, { error: waitError.message })
   const candidates = []
   for (const w of waiting || []) {
@@ -51,9 +51,9 @@ export default async (req) => {
     const count = (type) => live.filter(r => r.item_type === type).reduce((n, r) => n + Number(r.quantity || 0), 0)
     const addOnsCost = live.filter(r => r.item_type === 'addon').reduce((n, r) => n + Number(r.total_order_price || 0) * Number(r.quantity || 0), 0)
     const { basePrice, complimentary } = pricingFor(profile)
-    const price = priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee: messengerFeeFor(profile), discount, basePrice, complimentary, payBy: w.method, deliveryDate: live[0].delivery_date })
+    const price = priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee: deliveryFeeFor(profile, w), discount, basePrice, complimentary, payBy: w.method, deliveryDate: live[0].delivery_date })
     const name = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || profile?.name || live[0].customer_name || ''
-    candidates.push({ order_id: w.order_id, email: live[0].email, name, expected_cents: Math.round(price.total * 100), delivery_date: live[0].delivery_date, ...taxSplitCents(price) })
+    candidates.push({ order_id: w.order_id, email: live[0].email, name, expected_cents: Math.round(price.total * 100), delivery_date: live[0].delivery_date, price })
   }
 
   const { match, reason, possible } = matchReceipt(receipt, candidates)
@@ -66,8 +66,11 @@ export default async (req) => {
 
   // Mark the order paid (this is what confirms it) and send the confirmation once
   const { data: before } = await admin.from('order_payments').select('status').eq('order_id', match.order_id).maybeSingle()
+  // Within the dollar allowance but not exact: the order's delivery fee is adjusted so its breakdown adds up to what arrived
+  const fit = receipt.amount_cents !== match.expected_cents ? deliveryForReceived(match.price, receipt.amount_cents) : null
+  const priced = fit ? { ...match.price, messengerFee: fit.delivery_cents / 100, tax: (fit.total_cents - Math.round((match.price.subtotal - match.price.discount) * 100) - fit.delivery_cents) / 100, total: fit.total_cents / 100 } : match.price
   const row = {
-    order_id: match.order_id, email: match.email, status: 'paid', method: 'zelle', amount_cents: receipt.amount_cents, pretax_cents: match.pretax_cents, tax_cents: match.tax_cents,
+    order_id: match.order_id, email: match.email, status: 'paid', method: 'zelle', ...paymentSnapshot(priced), amount_cents: receipt.amount_cents, ...(fit ? { delivery_override_cents: fit.delivery_cents } : {}),
     paid_at: new Date().toISOString(), note: `Zelle from ${receipt.sender}${receipt.memo ? ` · memo "${receipt.memo}"` : ''} · txn ${receipt.transaction}`, updated_at: new Date().toISOString()
   }
   const { error: payError } = await admin.from('order_payments').upsert(row, { onConflict: 'order_id' })

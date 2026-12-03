@@ -22,6 +22,7 @@ export async function settleOrderFromSession({ admin, session, status, siteUrl }
   const row = {
     order_id: orderId, email, status, method,
     amount_cents: session.amount_total ?? null, pretax_cents: metaCents('pretax_cents'), tax_cents: metaCents('tax_cents'),
+    food_cents: metaCents('food_cents'), delivery_cents: metaCents('delivery_cents'), due_cents: session.amount_total ?? null,
     paid_at: status === 'paid' ? new Date().toISOString() : null,
     stripe_session_id: session.id,
     stripe_payment_intent: typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id || null,

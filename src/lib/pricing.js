@@ -49,6 +49,47 @@ export const taxSplitCents = (price) => ({
   tax_cents: Math.round(Number(price.tax || 0) * 100)
 })
 
+// The delivery fee for ONE order: the amount the admin fixed on that order's payment row (when a
+// customer paid a different amount), else the customer's usual fee. Every place that prices an
+// order passes the payment row so the breakdown, email and totals agree.
+export function deliveryFeeFor(profile, payment) {
+  const fixed = payment?.delivery_override_cents
+  return fixed == null ? messengerFeeFor(profile) : Number(fixed) / 100
+}
+
+// The delivery fee (cents) that makes this order's total equal what was actually received, with tax
+// recalculated on food + delivery. Returns { delivery_cents, total_cents } or null when the money
+// received doesn't even cover the food. total_cents can differ from the request by a cent when
+// that exact total can't be reached (tax rounds to whole cents).
+export function deliveryForReceived(price, receivedCents) {
+  if (price.complimentary) return null
+  const foodC = Math.round((price.subtotal - price.discount) * 100)
+  const rate = price.taxRate || 0
+  const totalFor = (d) => foodC + d + Math.round((foodC + d) * rate)
+  const guess = Math.round(receivedCents / (1 + rate)) - foodC
+  let best = null
+  for (let d = guess - 3; d <= guess + 3; d++) {
+    if (d < 0) continue
+    const t = totalFor(d), miss = Math.abs(t - receivedCents)
+    if (!best || miss < best.miss) best = { delivery_cents: d, total_cents: t, miss }
+  }
+  return best && best.miss <= 1 ? { delivery_cents: best.delivery_cents, total_cents: best.total_cents } : null
+}
+
+// The breakdown saved on a payment row when it's paid (cents): what the food, delivery, discount,
+// tax and total were, so the order's history never shifts if prices change later.
+export const paymentSnapshot = (price) => {
+  const split = taxSplitCents(price)
+  const delivery = Math.round(Number(price.messengerFee || 0) * 100)
+  return {
+    ...split,
+    delivery_cents: delivery,
+    food_cents: split.pretax_cents - delivery,
+    discount_cents: Math.round(Number(price.discount || 0) * 100),
+    due_cents: Math.round(Number(price.total) * 100)
+  }
+}
+
 export function priceOrder({ entreeCount, saladCount, addOnsCost = 0, messengerFee = 0, discount = 0, basePrice = BASE_PRICE, complimentary = false, payBy = null, deliveryDate = null }) {
   const extraEntrees = Math.max(0, entreeCount - BASE_ENTREES)
   const extraSalads = Math.max(0, saladCount - BASE_SALADS)

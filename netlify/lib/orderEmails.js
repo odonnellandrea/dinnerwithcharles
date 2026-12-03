@@ -1,5 +1,5 @@
 import { orderConfirmationEmail, orderNoticeEmail } from '../emails/templates.js'
-import { messengerFeeFor, pricingFor } from '../../src/lib/pricing.js'
+import { deliveryFeeFor, pricingFor } from '../../src/lib/pricing.js'
 
 // Sends the customer's order confirmation and the admin's new-order notice for one order, and
 // writes both to email_log. Used by the Stripe webhook (with the service-role client) once a card
@@ -17,7 +17,8 @@ export async function sendOrderEmails({ supabase, resend, orderId, siteUrl, paym
   const { data: discounts } = await supabase.from('order_discounts').select('amount_cents, code').eq('order_id', orderId)
   const discount = (discounts || []).reduce((n, d) => n + Number(d.amount_cents || 0), 0) / 100
   const discountCodes = [...new Set((discounts || []).map(d => d.code).filter(Boolean))]
-  const messengerFee = messengerFeeFor(profile)
+  const { data: payRow } = await supabase.from('order_payments').select('delivery_override_cents').eq('order_id', orderId).maybeSingle()
+  const messengerFee = deliveryFeeFor(profile, payRow)
   const { basePrice, complimentary } = pricingFor(profile)
 
   const log = async ({ kind, to, subject, id, error: err }) => {

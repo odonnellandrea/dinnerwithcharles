@@ -1,6 +1,6 @@
 import Stripe from 'stripe'
 import { createClient } from '@supabase/supabase-js'
-import { priceOrder, messengerFeeFor, pricingFor, TAX_LABEL, taxSplitCents } from '../../src/lib/pricing.js'
+import { priceOrder, messengerFeeFor, pricingFor, TAX_LABEL, paymentSnapshot } from '../../src/lib/pricing.js'
 
 // POST /.netlify/functions/create-checkout  { order_id, pay_by: 'card' | 'bank' }
 // With the customer's Supabase token. Prices the order they just placed (card costs the card price),
@@ -63,7 +63,7 @@ export default async (req) => {
     const { data: existing } = await admin.from('order_payments').select('status').eq('order_id', orderId).maybeSingle()
     if (existing?.status === 'paid') return json(409, { error: 'This order is already paid' })
     const { error: payError } = await admin.from('order_payments').upsert({
-      order_id: orderId, email: user.email, status: 'unpaid', method: payBy, amount_cents: Math.round(price.total * 100), ...taxSplitCents(price),
+      order_id: orderId, email: user.email, status: 'unpaid', method: payBy, amount_cents: Math.round(price.total * 100), ...paymentSnapshot(price),
       updated_at: new Date().toISOString()
     }, { onConflict: 'order_id' })
     if (payError) console.error('order_payments upsert failed:', payError)
