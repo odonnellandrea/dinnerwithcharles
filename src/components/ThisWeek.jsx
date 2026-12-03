@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { summarizeWindows } from '../lib/deliveryWindows'
 import { formatUsPhone } from '../lib/notificationConsent'
-import { priceOrder, messengerFeeFor, pricingFor } from '../lib/pricing'
+import { priceOrder, deliveryFeeFor, pricingFor } from '../lib/pricing'
+import { askReceived } from '../lib/receivePayment'
 import { awaySummary, isAwayOn } from '../lib/awayDates'
 import { nextMonday } from '../lib/deliveryDate'
 
@@ -81,11 +82,11 @@ export default function ThisWeek({ onOpenOrders }) {
       const count = (type) => o.rows.filter(r => r.item_type === type).reduce((n, r) => n + Number(r.quantity || 0), 0)
       const addOnsCost = o.rows.filter(r => r.item_type === 'addon').reduce((n, r) => n + Number(r.total_order_price || 0) * Number(r.quantity || 0), 0)
       const { basePrice, complimentary } = pricingFor(profile)
-      const price = priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee: messengerFeeFor(profile), discount: discounts[o.order_id] || 0, basePrice, complimentary, payBy: payments[o.order_id]?.method || null, deliveryDate: o.rows[0]?.delivery_date })
+      const price = priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee: deliveryFeeFor(profile, payments[o.order_id]), discount: discounts[o.order_id] || 0, basePrice, complimentary, payBy: payments[o.order_id]?.method || null, deliveryDate: o.rows[0]?.delivery_date })
       const pay = complimentary ? 'free' : 'unpaid' // default; the saved row wins at render time
       // Nothing is confirmed until it's paid. Orders placed before payments were recorded (no row) count as before.
       const awaiting = payments[o.order_id]?.status === 'unpaid' && !!payments[o.order_id]?.method && !complimentary
-      return { ...o, name: profile ? displayName(profile) : (o.name && !o.name.includes('@') ? o.name : o.email), entrees: count('entree'), sides: count('salad'), addons: count('addon'), total: price.total, tax: price.tax, food: price.complimentary ? 0 : price.total - price.messengerFee, complimentary, pay, household: profile?.household === true, awaiting, phone: profile?.phone_number || profile?.delivery_phone || '',
+      return { ...o, name: profile ? displayName(profile) : (o.name && !o.name.includes('@') ? o.name : o.email), entrees: count('entree'), sides: count('salad'), addons: count('addon'), total: price.total, tax: price.tax, price, food: price.complimentary ? 0 : price.total - price.messengerFee, complimentary, pay, household: profile?.household === true, awaiting, phone: profile?.phone_number || profile?.delivery_phone || '',
         allergies: (profile?.allergies || '').trim(), health: (profile?.health_restrictions || '').trim(), preferences: (profile?.preference_restrictions || '').trim() }
     }).sort((a, b) => a.name.localeCompare(b.name))
 
@@ -131,9 +132,10 @@ export default function ThisWeek({ onOpenOrders }) {
     const chosen = receiptPick[r.id] || r.possible_order_ids?.[0] || ''
     const o = ordered.find(x => x.order_id === chosen)
     if (!o) { alert('Choose the order this payment is for.'); return }
-    await setPayment(o, 'paid', 'zelle')
+    const done = await setPayment(o, 'paid', 'zelle', { defaultCents: r.amount_cents })
+    if (!done) return
     await supabase.from('zelle_receipts').update({ status: 'matched', order_id: o.order_id, note: 'Matched by hand' }).eq('id', r.id)
-    await supabase.from('order_payments').update({ amount_cents: r.amount_cents, note: `Zelle from ${r.sender}${r.memo ? ` · memo "${r.memo}"` : ''} · txn ${r.transaction}` }).eq('order_id', o.order_id)
+    await supabase.from('order_payments').update({ note: `Zelle from ${r.sender}${r.memo ? ` · memo "${r.memo}"` : ''} · txn ${r.transaction}` }).eq('order_id', o.order_id)
     setReceipts(prev => prev.filter(x => x.id !== r.id))
   }
   const dismissReceipt = async (r) => {
@@ -142,14 +144,31 @@ export default function ThisWeek({ onOpenOrders }) {
     setReceipts(prev => prev.filter(x => x.id !== r.id))
   }
 
-  const setPayment = async (o, status, method) => {
-    const row = { order_id: o.order_id, email: o.email, status, method: method || payments[o.order_id]?.method || null, amount_cents: status === 'paid' ? Math.round(o.total * 100) : null, pretax_cents: status === 'paid' ? Math.round((o.total - (o.tax || 0)) * 100) : null, tax_cents: status === 'paid' ? Math.round((o.tax || 0) * 100) : null, paid_at: status === 'paid' ? new Date().toISOString() : null, updated_at: new Date().toISOString() }
+  const setPayment = async (o, status, method, opts = {}) => {
+    // Marking paid asks how much arrived; a different amount adjusts this order's delivery fee (and
+    // tax and total) so the breakdown matches what was received. Cancel leaves the order as it was.
+    let received = null
+    if (status === 'paid' && o.price) {
+      received = askReceived({ price: o.price, name: o.name, defaultCents: opts.defaultCents })
+      if (!received) return false
+    }
+    const row = { order_id: o.order_id, email: o.email, status, method: method || payments[o.order_id]?.method || null, amount_cents: null, pretax_cents: null, tax_cents: null, paid_at: status === 'paid' ? new Date().toISOString() : null, updated_at: new Date().toISOString() }
+    if (received) {
+      Object.assign(row, received.snapshot)
+      if (received.deliveryOverrideCents != null) row.delivery_override_cents = received.deliveryOverrideCents
+    } else if (status !== 'paid') {
+      // Back to unpaid (or free): forget the snapshot and any delivery adjustment made when it was paid
+      Object.assign(row, { food_cents: null, delivery_cents: null, discount_cents: null, due_cents: null, delivery_override_cents: null })
+    } else {
+      Object.assign(row, { amount_cents: Math.round(o.total * 100), pretax_cents: Math.round((o.total - (o.tax || 0)) * 100), tax_cents: Math.round((o.tax || 0) * 100) })
+    }
     const wasUnpaid = (payments[o.order_id]?.status || 'unpaid') !== 'paid'
     const { error: saveError } = await supabase.from('order_payments').upsert(row, { onConflict: 'order_id' })
-    if (saveError) { alert('Could not save the payment: ' + saveError.message); return }
-    setPayments(prev => ({ ...prev, [o.order_id]: row }))
+    if (saveError) { alert('Could not save the payment: ' + saveError.message); return false }
+    setPayments(prev => ({ ...prev, [o.order_id]: { ...prev[o.order_id], ...row } }))
     // Paying is what confirms an order, so the confirmation email goes out now (once)
     if (status === 'paid' && wasUnpaid && o.awaiting) sendOrderConfirmation(o.order_id)
+    return true
   }
   const sendOrderConfirmation = async (orderId) => {
     try {
