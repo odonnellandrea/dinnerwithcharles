@@ -681,7 +681,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
   }
 
   // Orders saved with card payment that never finished: not confirmed until paid
-  const awaitingOrders = orderHistory.filter(o => o.status !== 'cancelled' && payments[o.order_id]?.status === 'unpaid' && !!payments[o.order_id]?.method)
+  const awaitingOrders = orderHistory.filter(o => o.status !== 'cancelled' && payments[o.order_id]?.status === 'unpaid')
   const PAY_HOW = import.meta.env.VITE_PAYMENT_INSTRUCTIONS || 'Zelle or cash'
   const awaitingBanner = awaitingOrders.length > 0 && !payNotice && (
     <div style={{ background: 'var(--a-warn-bg)', border: '1px solid var(--a-warn-border)', padding: '14px 18px', marginBottom: '20px', borderRadius: '8px' }}>

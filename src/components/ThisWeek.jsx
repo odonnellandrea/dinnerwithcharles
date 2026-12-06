@@ -85,7 +85,7 @@ export default function ThisWeek({ onOpenOrders }) {
       const price = priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee: deliveryFeeFor(profile, payments[o.order_id]), discount: discounts[o.order_id] || 0, basePrice, complimentary, payBy: payments[o.order_id]?.method || null, deliveryDate: o.rows[0]?.delivery_date })
       const pay = complimentary ? 'free' : 'unpaid' // default; the saved row wins at render time
       // Nothing is confirmed until it's paid. Orders placed before payments were recorded (no row) count as before.
-      const awaiting = payments[o.order_id]?.status === 'unpaid' && !!payments[o.order_id]?.method && !complimentary
+      const awaiting = payments[o.order_id]?.status === 'unpaid' && !complimentary
       return { ...o, name: profile ? displayName(profile) : (o.name && !o.name.includes('@') ? o.name : o.email), entrees: count('entree'), sides: count('salad'), addons: count('addon'), total: price.total, tax: price.tax, price, food: price.complimentary ? 0 : price.total - price.messengerFee, complimentary, pay, household: profile?.household === true, awaiting, phone: profile?.phone_number || profile?.delivery_phone || '',
         allergies: (profile?.allergies || '').trim(), health: (profile?.health_restrictions || '').trim(), preferences: (profile?.preference_restrictions || '').trim() }
     }).sort((a, b) => a.name.localeCompare(b.name))

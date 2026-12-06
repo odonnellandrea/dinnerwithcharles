@@ -365,7 +365,7 @@ export default function AdminApp({ onLogout, onOrder }) {
     if (error) { alert('Could not save the payment: ' + (/order_payments/.test(error.message || '') ? 'run supabase/migrations/20261027_admin_tools.sql first.' : error.message)); return }
     setPayments(prev => ({ ...prev, [order.order_id]: { ...prev[order.order_id], ...row } }))
     // Paying is what confirms an order that was waiting on Zelle or cash: send the confirmation now
-    if (status === 'paid' && before?.status === 'unpaid' && before?.method) {
+    if (status === 'paid' && before?.status === 'unpaid' && String(order.delivery_date || '') >= new Date().toISOString().slice(0, 10)) {
       try {
         const { data: { session } } = await supabase.auth.getSession()
         const res = await fetch('/.netlify/functions/send-email', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` }, body: JSON.stringify({ type: 'order_confirmation', order_id: order.order_id }) })

@@ -3,6 +3,7 @@ import { isAdminEmail } from '../../src/lib/admins.js'
 import { createClient } from '@supabase/supabase-js'
 import { orderConfirmationEmail, orderNoticeEmail, reheatGuideEmail, approvedEmail, menuLiveEmail } from '../emails/templates.js'
 import { deliveryFeeFor, pricingFor, priceOrder, paymentSnapshot } from '../../src/lib/pricing.js'
+import { priceStoredOrder } from '../lib/orderPrice.js'
 import { PREFS_SET_COLUMN, isMissingPrefsColumn } from '../../src/lib/notificationConsent.js'
 import { fetchSheetMenu } from '../../src/lib/sheetMenu.js'
 
@@ -213,6 +214,15 @@ export default async (req) => {
       await admin.from('order_payments').upsert({ order_id: orderId, email: customerEmail, status: 'unpaid', method, amount_cents: Math.round(due.total * 100), ...paymentSnapshot(due), stripe_session_id: null, updated_at: new Date().toISOString() }, { onConflict: 'order_id' })
       await supabase.from('users').update({ pay_by: method }).eq('id', user.id)
       payRow = { method, status: 'unpaid' }
+    }
+    // A gift credit or code that covers the whole order leaves nothing to pay: record it as paid so it isn't left "waiting"
+    if (!byAdmin && !complimentary && payRow?.status !== 'paid' && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      const adminDb = createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
+      const priced = await priceStoredOrder(adminDb, orderId, payRow)
+      if (priced && !priced.complimentary && priced.total <= 0) {
+        await adminDb.from('order_payments').upsert({ order_id: orderId, email: customerEmail, status: 'paid', method: payRow?.method || null, amount_cents: 0, ...paymentSnapshot(priced), paid_at: new Date().toISOString(), paid_via: 'credit', note: 'Covered in full by a code or credit', updated_at: new Date().toISOString() }, { onConflict: 'order_id' })
+        payRow = { method: payRow?.method || null, status: 'paid' }
+      }
     }
     const payment = { method: payRow?.method || profile?.pay_by || null, status: payRow?.status || 'unpaid', instructions: process.env.PAYMENT_INSTRUCTIONS || '' }
     message = orderConfirmationEmail({ rows, siteUrl, messengerFee, discount, discountLabel, basePrice, complimentary, payment })

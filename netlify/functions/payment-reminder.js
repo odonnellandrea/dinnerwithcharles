@@ -1,6 +1,7 @@
 import { Resend } from 'resend'
 import { createClient } from '@supabase/supabase-js'
 import { paymentReminderEmail } from '../emails/templates.js'
+import { priceStoredOrder } from '../lib/orderPrice.js'
 
 // Runs every hour (Netlify scheduled function). Any order whose card checkout was started more than
 // an hour ago and never finished gets one email: it's saved, not confirmed, here's the link to pay.
@@ -24,7 +25,7 @@ export default async (req) => {
 
   const { data: pending, error } = await admin.from('order_payments')
     .select('order_id, email, amount_cents, note, updated_at, method')
-    .eq('status', 'unpaid').in('method', ['card', 'bank', 'zelle', 'cash']).lt('updated_at', hourAgo)
+    .eq('status', 'unpaid').or('method.is.null,method.in.(card,bank,zelle,cash)').lt('updated_at', hourAgo)
   if (error) return json(500, { error: error.message })
 
   const sent = [], skipped = []
@@ -33,7 +34,10 @@ export default async (req) => {
     const { data: rows } = await admin.from('Orders').select('*').eq('order_id', p.order_id)
     const live = (rows || []).filter(r => r.status !== 'cancelled')
     if (!live.length || live[0].delivery_date < today) { skipped.push(p.order_id); continue }
-    const message = paymentReminderEmail({ rows: live, siteUrl, total: (p.amount_cents || 0) / 100, method: p.method, instructions: process.env.PAYMENT_INSTRUCTIONS || '' })
+    // An order saved without a price on its payment row (the customer never got as far as choosing) is priced now
+    let total = (p.amount_cents || 0) / 100
+    if (!p.amount_cents) { const priced = await priceStoredOrder(admin, p.order_id, p); if (priced?.complimentary || priced?.total <= 0) { skipped.push(p.order_id); continue } total = priced?.total || 0 }
+    const message = paymentReminderEmail({ rows: live, siteUrl, total, method: p.method || 'zelle', instructions: process.env.PAYMENT_INSTRUCTIONS || '' })
     const { data, error: sendError } = await resend.emails.send({ from: EMAIL_FROM, replyTo: EMAIL_REPLY_TO, to: live[0].email, subject: message.subject, html: message.html })
     await admin.rpc('log_email', { p_kind: 'payment_reminder', p_email: live[0].email, p_subject: message.subject, p_status: sendError ? 'failed' : 'sent', p_resend_id: data?.id || null, p_error: sendError ? (sendError.message || String(sendError)) : null, p_order_id: p.order_id, p_delivery_date: live[0].delivery_date }).then(() => {}, () => {})
     if (!sendError) {
