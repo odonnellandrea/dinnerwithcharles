@@ -49,6 +49,23 @@ export const taxSplitCents = (price) => ({
   tax_cents: Math.round(Number(price.tax || 0) * 100)
 })
 
+// Stripe's standard card fee: 2.9% + 30 cents of whatever is charged.
+export const STRIPE_FEE_RATE = 0.029
+export const STRIPE_FEE_FIXED_CENTS = 30
+export const stripeFeeCents = (chargedCents) => Math.round(chargedCents * STRIPE_FEE_RATE) + STRIPE_FEE_FIXED_CENTS
+
+// A separate charge for the Uber or delivery cost on a delivery day (cents throughout). Sales tax goes on
+// the cost like it does on every delivery fee. Paying by Zelle or cash is cost + tax. Paying by card adds
+// the processing fee on top, grossed up so that after Stripe takes its cut you are left with exactly cost + tax.
+export function deliveryChargeQuote(pretaxCents, deliveryDate) {
+  const pretax = Math.round(Number(pretaxCents) || 0)
+  const tax = Math.round(pretax * taxRateFor(deliveryDate))
+  const net = pretax + tax
+  let card = Math.ceil((net + STRIPE_FEE_FIXED_CENTS) / (1 - STRIPE_FEE_RATE))
+  while (card - stripeFeeCents(card) < net) card += 1 // never end up a cent short after Stripe's cut
+  return { pretax_cents: pretax, tax_cents: tax, fee_cents: card - net, zelle_total_cents: net, card_total_cents: card, stripe_fee_cents: stripeFeeCents(card) }
+}
+
 // The delivery fee for ONE order: the amount the admin fixed on that order's payment row (when a
 // customer paid a different amount), else the customer's usual fee. Every place that prices an
 // order passes the payment row so the breakdown, email and totals agree.

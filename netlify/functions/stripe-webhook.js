@@ -2,6 +2,7 @@ import Stripe from 'stripe'
 import { Resend } from 'resend'
 import { createClient } from '@supabase/supabase-js'
 import { settleOrderFromSession, statusFromSession } from '../lib/settleOrder.js'
+import { settleChargeFromSession } from '../lib/settleCharge.js'
 import { giftRequestEmail, giftReceivedEmail } from '../emails/templates.js'
 
 const EMAIL_FROM = process.env.EMAIL_FROM || 'Dinner with Charles <onboarding@resend.dev>'
@@ -39,6 +40,11 @@ export default async (req) => {
 
   const session = event.data.object
   const admin = createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
+
+  // A delivery/Uber charge from the admin's Monday screen
+  if (session.metadata?.charge_id) {
+    try { return json(200, await settleChargeFromSession({ admin, session })) } catch (err) { console.error('charge settle failed:', err); return json(500, { error: err.message }) }
+  }
 
   // A gift from /gift: mark the request paid and send the two emails, once
   // The pretax/tax split the checkout stamped on the session (cents, as strings)

@@ -6,6 +6,7 @@ import { priceOrder, deliveryFeeFor, pricingFor } from '../lib/pricing'
 import { askReceived } from '../lib/receivePayment'
 import { awaySummary, isAwayOn } from '../lib/awayDates'
 import { nextMonday } from '../lib/deliveryDate'
+import DeliveryCharges from './DeliveryCharges'
 
 const displayName = (p) => p.name || [p.first_name, p.last_name].filter(Boolean).join(' ') || p.email
 const niceDate = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
@@ -37,6 +38,7 @@ export default function ThisWeek({ onOpenOrders }) {
   const [fullNotes, setFullNotes] = useState(false)
   const [payments, setPayments] = useState({}) // order_id -> order_payments row
   const [receipts, setReceipts] = useState([]) // Zelle receipts the site couldn't match to an order
+  const [charges, setCharges] = useState({}) // order_id -> delivery/Uber charges for this delivery date
   const [receiptPick, setReceiptPick] = useState({}) // receipt id -> order_id chosen in the picker
 
   // The live delivery date if one is open, else the coming Monday
@@ -53,14 +55,16 @@ export default function ThisWeek({ onOpenOrders }) {
   const load = async () => {
     setLoading(true)
     setError('')
-    const [ordersRes, peopleRes, awayRes, payRes, discountRes, receiptRes] = await Promise.all([
+    const [ordersRes, peopleRes, awayRes, payRes, discountRes, receiptRes, chargeRes] = await Promise.all([
       supabase.from('Orders').select('*').eq('delivery_date', deliveryDate).neq('status', 'cancelled'),
       supabase.from('users').select('*').eq('approval_status', 'approved'),
       supabase.from('away_dates').select('*').lte('starts_on', deliveryDate).gte('ends_on', deliveryDate),
       supabase.from('order_payments').select('*'),
       supabase.from('order_discounts').select('order_id, amount_cents'),
-      supabase.from('zelle_receipts').select('*').eq('status', 'unmatched').order('created_at', { ascending: false })
+      supabase.from('zelle_receipts').select('*').eq('status', 'unmatched').order('created_at', { ascending: false }),
+      supabase.from('order_charges').select('*').eq('delivery_date', deliveryDate).order('created_at')
     ])
+    setCharges((chargeRes.error ? [] : chargeRes.data || []).reduce((acc, c) => { (acc[c.order_id] ||= []).push(c); return acc }, {}))
     setReceipts(receiptRes.error ? [] : (receiptRes.data || []))
     if (ordersRes.error || peopleRes.error) { setError((ordersRes.error || peopleRes.error).message); setLoading(false); return }
     const people = peopleRes.data || []
@@ -412,6 +416,10 @@ export default function ThisWeek({ onOpenOrders }) {
                     {pay === 'free' && <button onClick={() => setPayment(o, 'paid')} style={quiet}>Mark paid</button>}
                     {pay !== 'free' && <button onClick={() => setPayment(o, 'free')} style={quiet}>Mark free</button>}
                   </div>
+                  {!o.complimentary && (
+                    <DeliveryCharges order={o} charges={charges[o.order_id]}
+                      onChange={(c) => setCharges(prev => ({ ...prev, [o.order_id]: [...(prev[o.order_id] || []).filter(x => x.id !== c.id), c].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))) }))} />
+                  )}
                 </div>
               )
             })}

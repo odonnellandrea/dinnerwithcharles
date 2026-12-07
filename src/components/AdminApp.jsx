@@ -546,7 +546,7 @@ export default function AdminApp({ onLogout, onOrder }) {
 
   // For the accountant: one line per payment received (orders and gifts), with pre-tax and tax broken
   // out. Pre-tax and tax come from the saved split; an older row without one is pre-tax only.
-  const exportPayments = () => {
+  const exportPayments = async () => {
     const money = (cents) => cents == null ? '' : (Number(cents) / 100).toFixed(2)
     const day = (iso) => iso ? String(iso).slice(0, 10) : ''
     const lines = []
@@ -561,12 +561,21 @@ export default function AdminApp({ onLogout, onOrder }) {
       const pretax = g.pretax_cents ?? g.amount_cents, tax = g.tax_cents ?? 0
       lines.push({ paid: day(g.paid_at), kind: `Gift · ${g.package_weeks} wk for ${g.recipient_name || ''}`, who: g.buyer_name || '', email: g.buyer_email || '', when: g.first_delivery || '', method: 'card', pretax, tax, total: g.amount_cents, food: null, delivery: null, discount: null, due: g.amount_cents, ref: g.stripe_payment_intent || '', via: 'stripe', txn: '', id: g.id })
     })
+    // Delivery / Uber charges are their own lines, kept apart from the order for accounting
+    const { data: chargeRows, error: chargeError } = await supabase.from('order_charges').select('*').eq('status', 'paid')
+    if (chargeError) console.error('order_charges not included in the export:', chargeError)
+    ;(chargeRows || []).forEach(c => {
+      const card = c.method === 'card'
+      const fee = card ? Number(c.fee_cents || 0) : 0
+      const total = c.total_cents ?? (Number(c.pretax_cents) + Number(c.tax_cents || 0) + fee)
+      lines.push({ paid: day(c.paid_at), kind: c.kind === 'uber' ? 'Delivery fee (Uber)' : 'Delivery charge', who: c.customer_name || '', email: c.email || '', when: c.delivery_date || '', method: c.method || '', pretax: Number(c.pretax_cents), tax: Number(c.tax_cents || 0), cardfee: fee, total, food: null, delivery: Number(c.pretax_cents), discount: null, due: Number(c.pretax_cents) + Number(c.tax_cents || 0) + fee, ref: c.stripe_payment_intent || '', via: c.paid_via || (card ? 'stripe' : 'manual'), txn: '', id: c.order_id })
+    })
     lines.sort((a, b) => (a.paid || '').localeCompare(b.paid || ''))
     // Food and Delivery split the pre-tax amount; Amount due is what the order cost, Total is what arrived, Difference is received minus due (older payments without a saved amount due count as paid in full)
-    const csv = [['Paid on', 'Type', 'Customer', 'Email', 'Delivery date', 'Method', 'Food (after discount)', 'Delivery fee', 'Pre-tax', 'Sales tax', 'Amount due', 'Total received', 'Difference', 'Paid via', 'Zelle transaction #', 'Stripe payment', 'Order ID']]
-    lines.forEach(l => csv.push([l.paid, l.kind, l.who, l.email, l.when, l.method, money(l.food), money(l.delivery), money(l.pretax), money(l.tax), money(l.due), money(l.total), money(l.total - l.due), ({ auto: 'Zelle matched automatically', receipt: 'Zelle matched from receipt', manual: 'Marked by hand', stripe: 'Stripe' })[l.via] || l.via, l.txn, l.ref, l.id]))
+    const csv = [['Paid on', 'Type', 'Customer', 'Email', 'Delivery date', 'Method', 'Food (after discount)', 'Delivery fee', 'Pre-tax', 'Sales tax', 'Card fee passed on', 'Amount due', 'Total received', 'Difference', 'Paid via', 'Zelle transaction #', 'Stripe payment', 'Order ID']]
+    lines.forEach(l => csv.push([l.paid, l.kind, l.who, l.email, l.when, l.method, money(l.food), money(l.delivery), money(l.pretax), money(l.tax), money(l.cardfee), money(l.due), money(l.total), money(l.total - l.due), ({ auto: 'Zelle matched automatically', receipt: 'Zelle matched from receipt', manual: 'Marked by hand', stripe: 'Stripe' })[l.via] || l.via, l.txn, l.ref, l.id]))
     const sum = (k) => lines.reduce((n, l) => n + Number(l[k] || 0), 0)
-    csv.push(['', 'Total', '', '', '', '', money(sum('food')), money(sum('delivery')), money(sum('pretax')), money(sum('tax')), money(sum('due')), money(sum('total')), money(lines.reduce((n, l) => n + l.total - l.due, 0)), '', '', '', ''])
+    csv.push(['', 'Total', '', '', '', '', money(sum('food')), money(sum('delivery')), money(sum('pretax')), money(sum('tax')), money(sum('cardfee')), money(sum('due')), money(sum('total')), money(lines.reduce((n, l) => n + l.total - l.due, 0)), '', '', '', ''])
     const cell = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`
     const blob = new Blob([csv.map(row => row.map(cell).join(',')).join('\n')], { type: 'text/csv' })
     const a = document.createElement('a')

@@ -507,6 +507,23 @@ export function paymentReminderEmail({ rows, siteUrl, total, method = 'card', in
   }
 }
 
+// To a customer: today's Uber/delivery cost, with a link to pay it by card (or Zelle/cash instead)
+export function deliveryChargeEmail({ charge, siteUrl, zelleTotal, cardTotal, instructions = '' }) {
+  const name = firstName(charge.customer_name)
+  const deliveryDate = charge.delivery_date ? formatDeliveryDate(charge.delivery_date) : ''
+  const body = `
+    ${eyebrow('Delivery')}
+    <h1 style="margin:0 0 20px 0;font-size:28px;line-height:1.25;font-weight:600;color:${GREEN};">${greet('Your delivery fee', name)}</h1>
+    <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;">The courier for your Dinner with Charles delivery${deliveryDate ? ` on ${escapeHtml(deliveryDate)}` : ''} cost <strong style="color:${GREEN};">${money(zelleTotal)}</strong> with sales tax, passed along at cost.</p>
+    <p style="margin:0 0 28px 0;font-size:16px;line-height:1.7;">Pay by card for ${money(cardTotal)} (that includes the card processing fee), or send ${money(zelleTotal)} by ${instructions ? escapeHtml(instructions) : 'Zelle or cash'} instead.</p>
+    ${charge.pay_url ? button(charge.pay_url, 'Pay by card') : ''}
+    ${charge.note ? `<p style="margin:28px 0 0 0;font-size:13px;color:${MUTED};">${escapeHtml(charge.note)}</p>` : ''}`
+  return {
+    subject: `Your delivery fee${deliveryDate ? ` for ${deliveryDate}` : ''}`,
+    html: layout({ siteUrl, preheader: `Delivery fee ${money(zelleTotal)}. Pay by card or Zelle.`, body })
+  }
+}
+
 export function orderNoticeEmail({ rows, profile = {}, messengerFee = 0, discount = 0, discountCodes = [], basePrice, complimentary = false, siteUrl }) {
   const first = rows[0]
   const name = [profile.first_name, profile.last_name].filter(Boolean).join(' ') || (first.customer_name && !first.customer_name.includes('@') ? first.customer_name : '') || first.email
