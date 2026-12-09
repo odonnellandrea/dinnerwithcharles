@@ -52,8 +52,8 @@ export default function ThisWeek({ onOpenOrders }) {
 
   useEffect(() => { if (deliveryDate) load() }, [deliveryDate])
 
-  const load = async () => {
-    setLoading(true)
+  const load = async ({ quiet = false } = {}) => {
+    if (!quiet) setLoading(true) // a quiet refresh keeps the page on screen while it re-reads
     setError('')
     const [ordersRes, peopleRes, awayRes, payRes, discountRes, receiptRes, chargeRes] = await Promise.all([
       supabase.from('Orders').select('*').eq('delivery_date', deliveryDate).neq('status', 'cancelled'),
@@ -177,6 +177,8 @@ export default function ThisWeek({ onOpenOrders }) {
     setPayments(prev => ({ ...prev, [o.order_id]: { ...prev[o.order_id], ...row } }))
     // Paying is what confirms an order, so the confirmation email goes out now (once)
     if (status === 'paid' && wasUnpaid && o.awaiting) sendOrderConfirmation(o.order_id)
+    // Re-read the week so the order moves out of Awaiting payment, and the dish totals and counts include it
+    load({ quiet: true })
     return true
   }
   const sendOrderConfirmation = async (orderId) => {
