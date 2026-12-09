@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { summarizeWindows } from '../lib/deliveryWindows'
 import { orderNumber } from '../lib/orderNumber'
+import { useFolds } from '../lib/useFolds'
 
 // The Orders tab: a search box, chips for week / status / payment, and one compact row per order
 // grouped under its delivery date. A row opens into the dishes, delivery details and actions.
@@ -29,6 +30,7 @@ export default function OrdersList({
   onExport, onExportPayments, includeCancelled, setIncludeCancelled
 }) {
   const [open, setOpen] = useState({})
+  const folds = useFolds('dwc-orders-closed') // delivery days folded up, remembered in this browser
   const toggle = (id) => setOpen(prev => ({ ...prev, [id]: !prev[id] }))
   const filtersActive = search || dateFilter !== 'all' || statusFilter !== 'all' || paymentFilter !== 'all'
 
@@ -196,10 +198,10 @@ export default function OrdersList({
       {groups.map(g => (
         <div key={g.date || 'none'} style={{ marginBottom: '18px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '10px', padding: '0 0 6px', borderBottom: '1px solid var(--a-border)' }}>
-            <h3 style={{ margin: 0, fontSize: '14px', color: 'var(--a-green)' }}>{g.date ? `Delivery ${shortDate(g.date)}` : 'No delivery date'}</h3>
+            {folds.heading(g.date || 'none', g.date ? `Delivery ${shortDate(g.date)}` : 'No delivery date', { margin: 0, size: '14px' })}
             <span style={{ fontSize: '12px', color: 'var(--a-muted-2)', textAlign: 'right' }}>{groupLine(g)}</span>
           </div>
-          {g.orders.map(row)}
+          {!folds.closed[g.date || 'none'] && g.orders.map(row)}
         </div>
       ))}
     </div>

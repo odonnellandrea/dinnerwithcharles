@@ -7,6 +7,7 @@ import { askReceived } from '../lib/receivePayment'
 import { awaySummary, isAwayOn } from '../lib/awayDates'
 import { nextMonday } from '../lib/deliveryDate'
 import DeliveryCharges from './DeliveryCharges'
+import { useFolds } from '../lib/useFolds'
 
 const displayName = (p) => p.name || [p.first_name, p.last_name].filter(Boolean).join(' ') || p.email
 const niceDate = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
@@ -38,13 +39,7 @@ export default function ThisWeek({ onOpenOrders }) {
   const [fullNotes, setFullNotes] = useState(false)
   const [payments, setPayments] = useState({}) // order_id -> order_payments row
   const [receipts, setReceipts] = useState([]) // Zelle receipts the site couldn't match to an order
-  // Which sections are folded up; remembered in this browser
-  const [closed, setClosed] = useState(() => { try { return JSON.parse(localStorage.getItem('dwc-thisweek-closed') || '{}') } catch { return {} } })
-  const toggleSection = (key) => setClosed(prev => {
-    const next = { ...prev, [key]: !prev[key] }
-    try { localStorage.setItem('dwc-thisweek-closed', JSON.stringify(next)) } catch { /* private window */ }
-    return next
-  })
+  const { closed, heading } = useFolds('dwc-thisweek-closed') // sections folded up, remembered in this browser
   const [charges, setCharges] = useState({}) // order_id -> delivery/Uber charges for this delivery date
   const [receiptPick, setReceiptPick] = useState({}) // receipt id -> order_id chosen in the picker
 
@@ -126,14 +121,6 @@ export default function ThisWeek({ onOpenOrders }) {
     setLoading(false)
   }
 
-  // A section heading you can tap to fold the section up or open it again
-  const heading = (key, label, { color = 'var(--a-green)', margin = '0 0 12px 0' } = {}) => (
-    <h3 style={{ margin: closed[key] ? 0 : margin, fontSize: '16px' }}>
-      <button onClick={() => toggleSection(key)} aria-expanded={!closed[key]} style={{ background: 'none', border: 'none', padding: 0, margin: 0, cursor: 'pointer', font: 'inherit', color, textAlign: 'left', display: 'inline-flex', gap: '8px', alignItems: 'baseline' }}>
-        <span aria-hidden="true" style={{ fontSize: '12px', width: '12px' }}>{closed[key] ? '▸' : '▾'}</span>{label}
-      </button>
-    </h3>
-  )
   const card = { background: 'var(--a-surface)', padding: '20px', marginBottom: '20px', border: '1px solid var(--a-border)' }
   const chip = (label, value, strong) => (
     <div style={{ flex: '1 1 110px', padding: '14px 16px', background: strong ? 'var(--a-green)' : 'var(--a-cream)', border: '1px solid var(--a-border)' }}>

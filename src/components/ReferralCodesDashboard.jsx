@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import { normalizeCode, formatCents } from '../lib/referral'
+import { useFolds } from '../lib/useFolds'
 
 const KINDS = {
   referral: { label: 'Referral', hint: 'A customer shares it. A friend gets money off, and the customer earns credit.', newDollars: 10, ownerDollars: 10 },
@@ -28,6 +29,7 @@ export default function ReferralCodesDashboard() {
   const [form, setForm] = useState({ code: '', kind: 'referral', label: '', owner: '', newDollars: '10', ownerDollars: '10', maxUses: '', expires: '', forEmail: '', perOrderDollars: '7' })
   const [creditForm, setCreditForm] = useState({ email: '', dollars: '', note: '' })
   const [saving, setSaving] = useState(false)
+  const folds = useFolds('dwc-codes-closed') // sections folded up, remembered in this browser
 
   const load = useCallback(async () => {
     const codesResult = await supabase.from('referral_codes').select('*').order('created_at', { ascending: false })
@@ -129,7 +131,8 @@ export default function ReferralCodesDashboard() {
       <h2 style={{ color: 'var(--a-green)', marginBottom: '20px' }}>Codes</h2>
 
       <div style={card}>
-        <h3 style={{ color: 'var(--a-green)', marginTop: 0, marginBottom: '4px' }}>New code</h3>
+        {folds.heading('new', 'New code', { margin: '0 0 4px 0' })}
+        <div hidden={!!folds.closed.new}>
         <p style={{ margin: 0, fontSize: '13px', color: 'var(--a-muted)', lineHeight: 1.6 }}>
           Customers type it on the join form. The new customer's discount comes off their first order, automatically. If someone earns credit from it, that credit comes off their next order.
         </p>
@@ -189,10 +192,12 @@ export default function ReferralCodesDashboard() {
         <button onClick={createCode} disabled={saving} style={{ width: '100%', marginTop: '20px', padding: '12px', background: 'var(--a-green)', color: 'var(--a-cream)', border: 'none', cursor: saving ? 'wait' : 'pointer', fontSize: '14px', fontWeight: '600', fontFamily: 'inherit', opacity: saving ? 0.6 : 1 }}>
           {saving ? 'Saving...' : 'Create code'}
         </button>
+        </div>
       </div>
 
       <div style={card}>
-        <h3 style={{ color: 'var(--a-green)', marginTop: 0, marginBottom: '12px' }}>All codes</h3>
+        {folds.heading('all', 'All codes', { margin: '0 0 12px 0' })}
+        <div hidden={!!folds.closed.all}>
         {codes.length === 0 && <p style={{ margin: 0, fontSize: '13px', color: 'var(--a-muted)' }}>No codes yet.</p>}
         {codes.map(code => {
           const { joined, given } = usage(code)
@@ -224,10 +229,12 @@ export default function ReferralCodesDashboard() {
             </div>
           )
         })}
+        </div>
       </div>
 
       <div style={card}>
-        <h3 style={{ color: 'var(--a-green)', marginTop: 0, marginBottom: '4px' }}>Credits</h3>
+        {folds.heading('credits', 'Credits', { margin: '0 0 4px 0' })}
+        <div hidden={!!folds.closed.credits}>
         <p style={{ margin: '0 0 12px', fontSize: '13px', color: 'var(--a-muted)', lineHeight: 1.6 }}>
           Credit comes off the owner's next order, automatically, up to what the food costs. The rest waits for the order after.
         </p>
@@ -257,6 +264,7 @@ export default function ReferralCodesDashboard() {
             ))}
           </div>
         )}
+        </div>
       </div>
     </div>
   )

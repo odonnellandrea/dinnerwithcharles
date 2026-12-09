@@ -21,6 +21,7 @@ import { orderNumber } from '../lib/orderNumber'
 import { nextMonday } from '../lib/deliveryDate'
 import { awaySummary, isAwayOn } from '../lib/awayDates'
 import { fetchSheetMenu, MENU_SHEET_URL } from '../lib/sheetMenu'
+import { useFolds } from '../lib/useFolds'
 
 // The sheet itself, for editing (the URL above is its CSV export)
 const MENU_SHEET_EDIT_URL = MENU_SHEET_URL.replace(/\/gviz\/.*$/, '/edit')
@@ -49,6 +50,7 @@ export default function AdminApp({ onLogout, onOrder }) {
   const [menuLive, setMenuLive] = useState(false) // delivery_settings.is_live for the selected date
   const [menuEmailSentAt, setMenuEmailSentAt] = useState(null)
   const [menuEmailRecipients, setMenuEmailRecipients] = useState(null) // approved customers opted in to menu emails
+  const folds = useFolds('dwc-admin-menu-closed') // menu steps folded up, remembered in this browser
   const [notifyLists, setNotifyLists] = useState({ email: [], sms: [], smsNoNumber: [] })
   const [showEmailList, setShowEmailList] = useState(false)
   const [showSmsList, setShowSmsList] = useState(false)
@@ -714,12 +716,13 @@ export default function AdminApp({ onLogout, onOrder }) {
             <div style={{ background: 'var(--a-surface)', padding: '20px', marginBottom: '20px', border: '1px solid var(--a-border)' }}>
               <p style={{ margin: '0 0 6px 0', fontSize: '11px', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--a-gold)', fontWeight: '600' }}>Step 1 · Check the sheet</p>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px 16px', marginBottom: '6px' }}>
-                <h3 style={{ color: 'var(--a-green)', margin: 0 }}>This Week's Menu</h3>
+                {folds.heading('sheet', "This Week's Menu", { margin: '0' })}
                 <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
                   <a href={MENU_SHEET_EDIT_URL} target="_blank" rel="noopener noreferrer" style={{ fontSize: '13px', color: 'var(--a-green)', fontWeight: '600' }}>Open the menu sheet ↗</a>
                   <button onClick={loadSheetMenu} style={{ padding: '6px 12px', background: 'none', border: '1px solid var(--a-border)', color: 'var(--a-green)', cursor: 'pointer', fontSize: '12px', fontFamily: 'inherit' }}>Refresh</button>
                 </div>
               </div>
+              <div hidden={!!folds.closed.sheet}>
               <p style={{ margin: '0 0 16px 0', fontSize: '13px', color: 'var(--a-muted)', lineHeight: 1.6 }}>
                 Exactly what customers see: every row in the sheet with visible set to TRUE. Edit the sheet, then refresh here to check it.
               </p>
@@ -760,6 +763,7 @@ export default function AdminApp({ onLogout, onOrder }) {
                   ))}
                 </div>
               ))}
+              </div>
             </div>
 
             <div style={{ background: 'var(--a-surface)', padding: '20px', marginBottom: '20px', border: '1px solid var(--a-border)' }}>
@@ -792,7 +796,8 @@ export default function AdminApp({ onLogout, onOrder }) {
 
             <div style={{ background: 'var(--a-surface)', padding: '20px', marginBottom: '20px', border: '1px solid var(--a-border)' }}>
               <p style={{ margin: '0 0 6px 0', fontSize: '11px', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--a-gold)', fontWeight: '600' }}>Step 3 · Ask a question</p>
-              <h3 style={{ color: 'var(--a-green)', marginTop: 0, marginBottom: '12px' }}>Customer Survey Question</h3>
+              {folds.heading('survey', 'Customer Survey Question', { margin: '0 0 12px 0' })}
+              <div hidden={!!folds.closed.survey}>
               <div style={{ marginBottom: '12px' }}>
                 <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', fontWeight: '600', color: 'var(--a-green)' }}>Question</label>
                 <textarea
@@ -837,11 +842,13 @@ export default function AdminApp({ onLogout, onOrder }) {
                 Save Survey Question
               </button>
               <SurveyResponses deliveryDate={deliveryDate} refreshKey={surveySavedAt} />
+              </div>
             </div>
 
             <div style={{ background: 'var(--a-surface)', padding: '20px', marginBottom: '20px', border: '1px solid var(--a-border)' }}>
               <p style={{ margin: '0 0 6px 0', fontSize: '11px', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--a-gold)', fontWeight: '600' }}>Step 4 · Go live</p>
-              <h3 style={{ color: 'var(--a-green)', marginTop: 0, marginBottom: '8px' }}>Ordering</h3>
+              {folds.heading('ordering', 'Ordering', { margin: '0 0 8px 0' })}
+              <div hidden={!!folds.closed.ordering}>
               <p style={{ margin: '0 0 14px 0', fontSize: '13px', color: 'var(--a-muted)', lineHeight: 1.6 }}>
                 {menuLive
                   ? <>Ordering is <strong style={{ color: 'var(--a-green)' }}>open</strong> for delivery on {deliveryDate}. Customers see the sheet menu above.</>
@@ -856,12 +863,14 @@ export default function AdminApp({ onLogout, onOrder }) {
               >
                 {menuLive ? 'Take Offline' : 'Go Live'}
               </button>
+              </div>
             </div>
 
 
             <div style={{ background: 'var(--a-surface)', padding: '20px', marginBottom: '20px', border: '1px solid var(--a-border)' }}>
               <p style={{ margin: '0 0 6px 0', fontSize: '11px', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--a-gold)', fontWeight: '600' }}>Step 5 · Tell customers</p>
-              <h3 style={{ color: 'var(--a-green)', marginTop: 0, marginBottom: '8px' }}>Menu Email</h3>
+              {folds.heading('email', 'Menu Email', { margin: '0 0 8px 0' })}
+              <div hidden={!!folds.closed.email}>
               <p style={{ margin: '0 0 14px 0', fontSize: '13px', color: 'var(--a-muted)', lineHeight: 1.6 }}>
                 Tells every approved customer who opted in to menu emails that the menu is up, with the delivery date and close time, and sends them to the site
                 {emailCount != null && <> ({emailCount} right now{awayNames.length ? `, with ${awayNames.length} away this week left out` : ''})</>}.
@@ -887,11 +896,13 @@ export default function AdminApp({ onLogout, onOrder }) {
                   {awayNames.length > 0 && <li style={{ listStyle: 'none', marginLeft: '-20px', color: 'var(--a-gold-ink)', marginTop: '6px' }}>✈ Away this week, not emailed: {awayNames.join(', ')}</li>}
                 </ul>
               )}
+              </div>
             </div>
 
             <div style={{ background: 'var(--a-surface)', padding: '20px', marginBottom: '20px', border: '1px solid var(--a-border)' }}>
               <p style={{ margin: '0 0 6px 0', fontSize: '11px', letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--a-gold)', fontWeight: '600' }}>Step 6 · Text customers</p>
-              <h3 style={{ color: 'var(--a-green)', marginTop: 0, marginBottom: '8px' }}>Menu Text</h3>
+              {folds.heading('text', 'Menu Text', { margin: '0 0 8px 0' })}
+              <div hidden={!!folds.closed.text}>
               <p style={{ margin: '0 0 14px 0', fontSize: '13px', color: 'var(--a-muted)', lineHeight: 1.6 }}>
                 Nothing is sent automatically. Write the message once, add this week's menu image, then tap Text next to each person: your phone's Messages app opens with the message filled in.
               </p>
@@ -941,6 +952,7 @@ export default function AdminApp({ onLogout, onOrder }) {
                   )}
                 </div>
               )}
+              </div>
             </div>
 
           </div>
