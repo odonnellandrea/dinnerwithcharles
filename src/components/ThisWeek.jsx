@@ -88,11 +88,13 @@ export default function ThisWeek({ onOpenOrders }) {
       const count = (type) => o.rows.filter(r => r.item_type === type).reduce((n, r) => n + Number(r.quantity || 0), 0)
       const addOnsCost = o.rows.filter(r => r.item_type === 'addon').reduce((n, r) => n + Number(r.total_order_price || 0) * Number(r.quantity || 0), 0)
       const { basePrice, complimentary } = pricingFor(profile)
-      const price = priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee: deliveryFeeFor(profile, payments[o.order_id]), discount: discounts[o.order_id] || 0, basePrice, complimentary, payBy: payments[o.order_id]?.method || null, deliveryDate: o.rows[0]?.delivery_date })
+      // The price depends on how it's paid (card costs more), so keep a way to price it for the method actually used
+      const priceFor = (payBy) => priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, messengerFee: deliveryFeeFor(profile, payments[o.order_id]), discount: discounts[o.order_id] || 0, basePrice, complimentary, payBy, deliveryDate: o.rows[0]?.delivery_date })
+      const price = priceFor(payments[o.order_id]?.method || null)
       const pay = complimentary ? 'free' : 'unpaid' // default; the saved row wins at render time
       // Nothing is confirmed until it's paid. Orders placed before payments were recorded (no row) count as before.
       const awaiting = payments[o.order_id]?.status === 'unpaid' && !complimentary
-      return { ...o, name: profile ? displayName(profile) : (o.name && !o.name.includes('@') ? o.name : o.email), entrees: count('entree'), sides: count('salad'), addons: count('addon'), total: price.total, tax: price.tax, price, food: price.complimentary ? 0 : price.total - price.messengerFee, complimentary, pay, household: profile?.household === true, awaiting, phone: profile?.phone_number || profile?.delivery_phone || '',
+      return { ...o, name: profile ? displayName(profile) : (o.name && !o.name.includes('@') ? o.name : o.email), entrees: count('entree'), sides: count('salad'), addons: count('addon'), total: price.total, tax: price.tax, price, priceFor, food: price.complimentary ? 0 : price.total - price.messengerFee, complimentary, pay, household: profile?.household === true, awaiting, phone: profile?.phone_number || profile?.delivery_phone || '',
         allergies: (profile?.allergies || '').trim(), health: (profile?.health_restrictions || '').trim(), preferences: (profile?.preference_restrictions || '').trim() }
     }).sort((a, b) => a.name.localeCompare(b.name))
 
@@ -157,8 +159,13 @@ export default function ThisWeek({ onOpenOrders }) {
     // Marking paid asks how much arrived; a different amount adjusts this order's delivery fee (and
     // tax and total) so the breakdown matches what was received. Cancel leaves the order as it was.
     let received = null
+    const existing0 = payments[o.order_id]
     if (status === 'paid' && o.price) {
-      received = askReceived({ price: o.price, name: o.name, defaultCents: opts.defaultCents })
+      // Zelle or cash is the base price: if the order was priced as a card order (the customer's usual way
+      // to pay), price it for the method actually used so the amount due is right
+      const payBy = method || existing0?.method || null
+      const price = o.priceFor && payBy && payBy !== o.price.payBy ? o.priceFor(payBy) : o.price
+      received = askReceived({ price, name: o.name, defaultCents: opts.defaultCents })
       if (!received) return false
     }
     const existing = payments[o.order_id]
