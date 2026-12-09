@@ -38,6 +38,13 @@ export default function ThisWeek({ onOpenOrders }) {
   const [fullNotes, setFullNotes] = useState(false)
   const [payments, setPayments] = useState({}) // order_id -> order_payments row
   const [receipts, setReceipts] = useState([]) // Zelle receipts the site couldn't match to an order
+  // Which sections are folded up; remembered in this browser
+  const [closed, setClosed] = useState(() => { try { return JSON.parse(localStorage.getItem('dwc-thisweek-closed') || '{}') } catch { return {} } })
+  const toggleSection = (key) => setClosed(prev => {
+    const next = { ...prev, [key]: !prev[key] }
+    try { localStorage.setItem('dwc-thisweek-closed', JSON.stringify(next)) } catch { /* private window */ }
+    return next
+  })
   const [charges, setCharges] = useState({}) // order_id -> delivery/Uber charges for this delivery date
   const [receiptPick, setReceiptPick] = useState({}) // receipt id -> order_id chosen in the picker
 
@@ -119,6 +126,14 @@ export default function ThisWeek({ onOpenOrders }) {
     setLoading(false)
   }
 
+  // A section heading you can tap to fold the section up or open it again
+  const heading = (key, label, { color = 'var(--a-green)', margin = '0 0 12px 0' } = {}) => (
+    <h3 style={{ margin: closed[key] ? 0 : margin, fontSize: '16px' }}>
+      <button onClick={() => toggleSection(key)} aria-expanded={!closed[key]} style={{ background: 'none', border: 'none', padding: 0, margin: 0, cursor: 'pointer', font: 'inherit', color, textAlign: 'left', display: 'inline-flex', gap: '8px', alignItems: 'baseline' }}>
+        <span aria-hidden="true" style={{ fontSize: '12px', width: '12px' }}>{closed[key] ? '▸' : '▾'}</span>{label}
+      </button>
+    </h3>
+  )
   const card = { background: 'var(--a-surface)', padding: '20px', marginBottom: '20px', border: '1px solid var(--a-border)' }
   const chip = (label, value, strong) => (
     <div style={{ flex: '1 1 110px', padding: '14px 16px', background: strong ? 'var(--a-green)' : 'var(--a-cream)', border: '1px solid var(--a-border)' }}>
@@ -254,13 +269,38 @@ export default function ThisWeek({ onOpenOrders }) {
             {chip('Expected', `$${Math.round(expected)}`)}
           </div>
 
+          {awaitingOrders.length > 0 && (
+            <div style={{ ...card, background: 'var(--a-warn-bg)', border: '1px solid var(--a-warn-border)' }}>
+              {heading('awaiting', `Awaiting payment (${awaitingOrders.length})`, { color: 'var(--a-warn-ink)', margin: '0 0 4px 0' })}
+              {!closed.awaiting && (<>
+              <p style={{ margin: '0 0 10px 0', fontSize: '12px', color: 'var(--a-warn-ink)' }}>Saved but not paid. Not confirmed, and not counted for the kitchen, until the payment is in. Mark paid confirms the order and sends the confirmation email.</p>
+              {awaitingOrders.map(o => (
+                <div key={o.order_id} style={{ padding: '8px 0', borderTop: '1px solid var(--a-warn-border)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}>
+                    <span style={{ fontSize: '14px', fontWeight: '600', color: 'var(--a-ink)' }}>{o.name} <span style={{ fontWeight: '500', fontSize: '12px', color: 'var(--a-warn-ink)' }}>· {methodOf(o) === 'card' ? 'card checkout not finished' : `waiting on ${methodOf(o) || 'payment'}`}</span></span>
+                    <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--a-ink)' }}>${o.total.toFixed(2)}</span>
+                  </div>
+                  <p style={{ margin: '2px 0 6px 0', fontSize: '12px', color: 'var(--a-muted)' }}>{o.entrees} entrée{o.entrees === 1 ? '' : 's'} · {o.sides} side{o.sides === 1 ? '' : 's'}{o.addons ? ` · ${o.addons} add-on${o.addons === 1 ? '' : 's'}` : ''}</p>
+                  <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
+                    {o.phone && <a href={`sms:${String(o.phone).replace(/[^\d+]/g, '')}&body=${encodeURIComponent(methodOf(o) === 'card' ? `Hi ${o.name.split(' ')[0]}, your Dinner with Charles order for Monday is saved but the card payment didn’t go through, so it isn’t confirmed yet. You can finish it under Order History at dinnerwithcharles.com, or let us know if you’d rather pay by Zelle or cash.` : `Hi ${o.name.split(' ')[0]}, your Dinner with Charles order for Monday is saved and waiting on your $${o.total.toFixed(0)} payment. Once it lands we’ll confirm it. Thank you!`)}`} style={{ padding: '5px 12px', background: 'var(--a-green)', color: 'var(--a-cream)', fontSize: '12px', fontWeight: '600', textDecoration: 'none' }}>Text</a>}
+                    <button onClick={() => setPayment(o, 'paid')} style={{ padding: '5px 12px', background: 'var(--a-surface)', color: 'var(--a-green)', border: '1px solid var(--a-green)', fontSize: '12px', fontWeight: '600', cursor: 'pointer', fontFamily: 'inherit' }}>Mark paid · confirms</button>
+                    <button onClick={() => cancelOrder(o)} style={{ ...quietLink, color: 'var(--a-bad-ink)' }}>Cancel order</button>
+                  </div>
+                </div>
+              ))}
+              </>)}
+            </div>
+          )}
+
           {ordered.length > 0 && (
             <div style={card}>
-              <h3 style={{ color: 'var(--a-green)', margin: '0 0 4px 0', fontSize: '16px' }}>What's been ordered</h3>
+              {heading('dishes', "What's been ordered", { margin: '0 0 4px 0' })}
+              {!closed.dishes && (<>
               <p style={{ margin: '0 0 14px 0', fontSize: '12px', color: 'var(--a-faint)' }}>Orders per dish. Hover or hold a bar to see who.</p>
               {barList('Entrées', dishes.entree)}
               {barList('Sides', dishes.salad)}
               {barList('Add-ons', dishes.addon)}
+              </>)}
             </div>
           )}
 
@@ -270,10 +310,10 @@ export default function ThisWeek({ onOpenOrders }) {
             return (
               <div style={{ ...card, borderLeft: '4px solid var(--a-gold)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '12px' }}>
-                  <h3 style={{ color: 'var(--a-green)', margin: '0 0 10px 0', fontSize: '16px' }}>Notes for the kitchen ({flagged.length})</h3>
-                  <button onClick={() => setFullNotes(v => !v)} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--a-green)', textDecoration: 'underline', cursor: 'pointer', fontSize: '12px', fontFamily: 'inherit' }}>{fullNotes ? 'Short version' : 'Full notes'}</button>
+                  {heading('notes', `Notes for the kitchen (${flagged.length})`, { margin: '0 0 10px 0' })}
+                  {!closed.notes && <button onClick={() => setFullNotes(v => !v)} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--a-green)', textDecoration: 'underline', cursor: 'pointer', fontSize: '12px', fontFamily: 'inherit' }}>{fullNotes ? 'Short version' : 'Full notes'}</button>}
                 </div>
-                {flagged.map(o => fullNotes ? (
+                {!closed.notes && flagged.map(o => fullNotes ? (
                   <div key={o.order_id} style={{ padding: '10px 0', borderTop: '1px solid var(--a-hair)' }}>
                     <p style={{ margin: '0 0 4px 0', fontSize: '14px', fontWeight: '600', color: 'var(--a-ink)' }}>{o.name}</p>
                     {o.allergies && <p style={{ margin: '2px 0', fontSize: '13px', color: 'var(--a-bad-ink)' }}><strong>Allergies:</strong> {o.allergies}</p>}
@@ -296,14 +336,15 @@ export default function ThisWeek({ onOpenOrders }) {
           })()}
 
           <div style={card}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '12px', marginBottom: '12px' }}>
-              <h3 style={{ color: 'var(--a-green)', margin: 0, fontSize: '16px' }}>Not yet ordered ({waiting.length})</h3>
-              {waiting.length > 0 && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '12px', marginBottom: closed.waiting ? 0 : '12px' }}>
+              {heading('waiting', `Not yet ordered (${waiting.length})`, { margin: 0 })}
+              {!closed.waiting && waiting.length > 0 && (
                 <button onClick={() => setShowNudge(v => !v)} style={{ background: 'none', border: 'none', padding: 0, color: 'var(--a-green)', textDecoration: 'underline', cursor: 'pointer', fontSize: '12px', fontFamily: 'inherit' }}>
                   {showNudge ? 'Hide the text' : 'Edit the text'}
                 </button>
               )}
             </div>
+            {!closed.waiting && (<>
             {showNudge && (
               <div style={{ marginBottom: '12px' }}>
                 <textarea value={nudgeText} onChange={(e) => saveNudge(e.target.value)} rows={4}
@@ -333,11 +374,13 @@ export default function ThisWeek({ onOpenOrders }) {
                 Not counted: {inactive.length} inactive customer{inactive.length === 1 ? '' : 's'} ({inactive.map(p => displayName(p)).join(', ')}).
               </p>
             )}
+            </>)}
           </div>
 
           {receipts.length > 0 && (
             <div style={{ ...card, border: '1px solid var(--a-green)' }}>
-              <h3 style={{ color: 'var(--a-green)', margin: '0 0 4px 0', fontSize: '16px' }}>Zelle received, not yet matched ({receipts.length})</h3>
+              {heading('zelle', `Zelle received, not yet matched (${receipts.length})`, { margin: '0 0 4px 0' })}
+              {!closed.zelle && (<>
               <p style={{ margin: '0 0 10px 0', fontSize: '12px', color: 'var(--a-muted)' }}>Money that arrived but didn’t line up with one order on its own. Pick the order it pays for. An unpaid order is marked paid and confirmed; one you already marked paid is just tied to this payment, so it shows as verified.</p>
               {receipts.map(r => (
                 <div key={r.id} style={{ padding: '10px 0', borderTop: '1px solid var(--a-hair)' }}>
@@ -355,32 +398,13 @@ export default function ThisWeek({ onOpenOrders }) {
                   </div>
                 </div>
               ))}
-            </div>
-          )}
-
-          {awaitingOrders.length > 0 && (
-            <div style={{ ...card, background: 'var(--a-warn-bg)', border: '1px solid var(--a-warn-border)' }}>
-              <h3 style={{ color: 'var(--a-warn-ink)', margin: '0 0 4px 0', fontSize: '16px' }}>Awaiting payment ({awaitingOrders.length})</h3>
-              <p style={{ margin: '0 0 10px 0', fontSize: '12px', color: 'var(--a-warn-ink)' }}>Saved but not paid. Not confirmed, and not counted for the kitchen, until the payment is in. Mark paid confirms the order and sends the confirmation email.</p>
-              {awaitingOrders.map(o => (
-                <div key={o.order_id} style={{ padding: '8px 0', borderTop: '1px solid var(--a-warn-border)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px' }}>
-                    <span style={{ fontSize: '14px', fontWeight: '600', color: 'var(--a-ink)' }}>{o.name} <span style={{ fontWeight: '500', fontSize: '12px', color: 'var(--a-warn-ink)' }}>· {methodOf(o) === 'card' ? 'card checkout not finished' : `waiting on ${methodOf(o) || 'payment'}`}</span></span>
-                    <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--a-ink)' }}>${o.total.toFixed(2)}</span>
-                  </div>
-                  <p style={{ margin: '2px 0 6px 0', fontSize: '12px', color: 'var(--a-muted)' }}>{o.entrees} entrée{o.entrees === 1 ? '' : 's'} · {o.sides} side{o.sides === 1 ? '' : 's'}{o.addons ? ` · ${o.addons} add-on${o.addons === 1 ? '' : 's'}` : ''}</p>
-                  <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
-                    {o.phone && <a href={`sms:${String(o.phone).replace(/[^\d+]/g, '')}&body=${encodeURIComponent(methodOf(o) === 'card' ? `Hi ${o.name.split(' ')[0]}, your Dinner with Charles order for Monday is saved but the card payment didn’t go through, so it isn’t confirmed yet. You can finish it under Order History at dinnerwithcharles.com, or let us know if you’d rather pay by Zelle or cash.` : `Hi ${o.name.split(' ')[0]}, your Dinner with Charles order for Monday is saved and waiting on your $${o.total.toFixed(0)} payment. Once it lands we’ll confirm it. Thank you!`)}`} style={{ padding: '5px 12px', background: 'var(--a-green)', color: 'var(--a-cream)', fontSize: '12px', fontWeight: '600', textDecoration: 'none' }}>Text</a>}
-                    <button onClick={() => setPayment(o, 'paid')} style={{ padding: '5px 12px', background: 'var(--a-surface)', color: 'var(--a-green)', border: '1px solid var(--a-green)', fontSize: '12px', fontWeight: '600', cursor: 'pointer', fontFamily: 'inherit' }}>Mark paid · confirms</button>
-                    <button onClick={() => cancelOrder(o)} style={{ ...quietLink, color: 'var(--a-bad-ink)' }}>Cancel order</button>
-                  </div>
-                </div>
-              ))}
+              </>)}
             </div>
           )}
 
           <div style={card}>
-            <h3 style={{ color: 'var(--a-green)', margin: '0 0 12px 0', fontSize: '16px' }}>Ordered ({customerOrders.length}{confirmedOrders.length > customerOrders.length ? ` + ${confirmedOrders.length - customerOrders.length} household` : ''})</h3>
+            {heading('ordered', `Ordered (${customerOrders.length}${confirmedOrders.length > customerOrders.length ? ` + ${confirmedOrders.length - customerOrders.length} household` : ''})`)}
+            {!closed.ordered && (<>
             {confirmedOrders.length === 0 && <p style={{ margin: 0, fontSize: '14px', color: 'var(--a-muted)' }}>No orders yet for this date.</p>}
             {confirmedOrders.map(o => {
               const pay = payOf(o)
@@ -428,12 +452,13 @@ export default function ThisWeek({ onOpenOrders }) {
             {ordered.length > 0 && onOpenOrders && (
               <button onClick={onOpenOrders} style={{ marginTop: '14px', background: 'none', border: 'none', padding: 0, color: 'var(--a-green)', textDecoration: 'underline', cursor: 'pointer', fontSize: '13px', fontFamily: 'inherit' }}>Open the full Orders tab</button>
             )}
+            </>)}
           </div>
 
           {ordered.length > 0 && (
             <div style={card}>
-              <h3 style={{ color: 'var(--a-green)', margin: '0 0 12px 0', fontSize: '16px' }}>Delivery windows</h3>
-              {ordered.map(o => (
+              {heading('windows', 'Delivery windows')}
+              {!closed.windows && ordered.map(o => (
                 <div key={o.order_id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '12px', padding: '6px 0', borderTop: '1px solid var(--a-hair)', fontSize: '13px' }}>
                   <span style={{ color: 'var(--a-ink)' }}>{o.name}{o.delivery_notes && <span style={{ display: 'block', color: 'var(--a-gold-ink)', fontSize: '12px' }}>{o.delivery_notes}</span>}</span>
                   <span style={{ color: 'var(--a-green)', fontWeight: '600', textAlign: 'right', lineHeight: 1.4 }}>{summarizeWindows(o.delivery_time_slot) || '—'}</span>
@@ -444,8 +469,8 @@ export default function ThisWeek({ onOpenOrders }) {
 
           {away.length > 0 && (
             <div style={card}>
-              <h3 style={{ color: 'var(--a-green)', margin: '0 0 12px 0', fontSize: '16px' }}>Away this week ({away.length})</h3>
-              {away.map(p => (
+              {heading('away', `Away this week (${away.length})`)}
+              {!closed.away && away.map(p => (
                 <div key={p.id} style={{ padding: '8px 0', borderTop: '1px solid var(--a-hair)', fontSize: '14px', color: 'var(--a-ink)' }}>
                   {displayName(p)} <span style={{ color: 'var(--a-gold-ink)', fontSize: '12px' }}>· ✈ {p.awayText}</span>
                 </div>
