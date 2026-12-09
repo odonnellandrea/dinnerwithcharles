@@ -14,6 +14,7 @@ import { priceOrder, EXTRA_ENTREE_PRICE, EXTRA_SALAD_PRICE, CARD_SURCHARGE, mess
 import { normalizeCode, formatCents } from '../lib/referral'
 import { downloadPdf } from '../lib/downloadPdf'
 import { fetchSheetMenu, getCachedSheetMenu } from '../lib/sheetMenu'
+import { reheatGuideOpen } from '../lib/deliveryDate'
 
 const INSTAGRAM_DM_URL = 'https://ig.me/m/dinnerwithcharles'
 
@@ -816,7 +817,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
                     </div>
                   )
                 })()}
-                {order.status === 'delivered' && (
+                {reheatGuideOpen(order, payments[order.order_id]) && (
                   <button
                     onClick={() => { setReheatDate(order.delivery_date); setScreen('reheat') }}
                     style={{ marginTop: '12px', padding: '8px 16px', background: 'var(--a-green)', color: 'var(--a-cream)', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '13px' }}
