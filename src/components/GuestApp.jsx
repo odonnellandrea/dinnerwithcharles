@@ -682,7 +682,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
   }
 
   // Orders saved with card payment that never finished: not confirmed until paid
-  const awaitingOrders = orderHistory.filter(o => o.status !== 'cancelled' && payments[o.order_id]?.status === 'unpaid')
+  const awaitingOrders = orderHistory.filter(o => o.status !== 'cancelled' && payments[o.order_id]?.status === 'unpaid' && !payments[o.order_id]?.confirmed_without_payment_at)
   const PAY_HOW = import.meta.env.VITE_PAYMENT_INSTRUCTIONS || 'Zelle or cash'
   const awaitingBanner = awaitingOrders.length > 0 && !payNotice && (
     <div style={{ background: 'var(--a-warn-bg)', border: '1px solid var(--a-warn-border)', padding: '14px 18px', marginBottom: '20px', borderRadius: '8px' }}>
@@ -808,12 +808,14 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
                     : pay.status === 'paid' ? `Paid${pay.method === 'card' ? ' by card' : pay.method === 'bank' ? ' by bank transfer' : ''}`
                     : pay.status === 'processing' ? 'Bank transfer on its way'
                     : pay.status === 'free' ? 'Complimentary'
+                    : pay.confirmed_without_payment_at ? `Confirmed · payment due${pay.amount_cents ? ` ($${(pay.amount_cents / 100).toFixed(2)})` : ''}`
                     : pay.method ? 'Not confirmed until paid' : null
-                  const owed = pay && pay.status === 'unpaid' && (pay.method === 'card' || pay.method === 'bank') && order.status !== 'delivered'
+                  // Confirmed before payment: always offer card, even after delivery. Otherwise only an unfinished card or bank checkout.
+                  const owed = pay && pay.status === 'unpaid' && (!!pay.confirmed_without_payment_at || ((pay.method === 'card' || pay.method === 'bank') && order.status !== 'delivered'))
                   return (
                     <div style={{ marginTop: '12px', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                       {label && <span style={{ fontSize: '12px', fontWeight: '600', padding: '3px 9px', background: pay.status === 'paid' || pay.status === 'free' ? 'var(--a-good-bg)' : 'var(--a-warn-bg)', color: pay.status === 'paid' || pay.status === 'free' ? 'var(--a-green)' : 'var(--a-warn-ink)' }}>{label}</span>}
-                      {owed && <button onClick={() => startCheckout(order.order_id, pay.method)} disabled={paying} style={{ padding: '6px 12px', background: 'var(--a-green)', color: 'var(--a-cream)', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: '600', fontFamily: 'inherit' }}>Pay now</button>}
+                      {owed && <button onClick={() => startCheckout(order.order_id, pay.method === 'bank' ? 'bank' : 'card')} disabled={paying} style={{ padding: '6px 12px', background: 'var(--a-green)', color: 'var(--a-cream)', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '12px', fontWeight: '600', fontFamily: 'inherit' }}>Pay now</button>}
                     </div>
                   )
                 })()}

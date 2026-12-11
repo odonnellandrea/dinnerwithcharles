@@ -208,7 +208,7 @@ export default function Customers({ customers, loading, loginStats, awayByUser, 
         {(() => {
           const sent = (emailsByAddress[String(c.email).toLowerCase()] || []).slice(0, 4)
           if (!sent.length) return <p style={{ margin: 0, color: 'var(--a-faint)' }}>No emails on record yet (logging started Nov 13).</p>
-          const label = (e) => ({ menu_live: `Menu${e.delivery_date ? ' for ' + shortDate(e.delivery_date) : ''}`, approved: 'Welcome', order_confirmation: 'Order confirmation', reheat_link: 'Reheat guide', order_notice: 'Order notice' }[e.kind] || e.kind)
+          const label = (e) => ({ menu_live: `Menu${e.delivery_date ? ' for ' + shortDate(e.delivery_date) : ''}`, approved: 'Welcome', order_confirmation: 'Order confirmation', reheat_link: 'Reheat guide', order_notice: 'Order notice', payment_due: 'Payment reminder' }[e.kind] || e.kind)
           return <p style={{ margin: 0 }}><strong style={{ color: 'var(--a-green)', fontWeight: '600' }}>Emails</strong> {sent.map((e, i) => <span key={i}>{i > 0 && ' · '}{label(e)} {shortDate(e.created_at)}{e.status === 'failed' ? <span style={{ color: 'var(--a-bad-ink)' }}> failed</span> : ''}</span>)}</p>
         })()}
         {c.resubmitted_at && <p style={{ margin: '4px 0 0 0', color: 'var(--a-green)', fontWeight: '600' }}>Resubmitted {shortDate(c.resubmitted_at)}</p>}

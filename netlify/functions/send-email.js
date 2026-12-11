@@ -192,7 +192,7 @@ export default async (req) => {
     // How this order is being paid, and any delivery adjustment fixed on it (Zelle or cash orders confirm
     // straight away with instructions; card and bank orders are confirmed by the Stripe webhook instead).
     // Missing row = Zelle/cash.
-    let { data: payRow } = await supabase.from('order_payments').select('method, status, delivery_override_cents').eq('order_id', orderId).maybeSingle()
+    let { data: payRow } = await supabase.from('order_payments').select('method, status, delivery_override_cents, confirmed_without_payment_at').eq('order_id', orderId).maybeSingle()
     const messengerFee = deliveryFeeFor(profile, payRow)
     // Referral discounts taken off this order (redeem_discounts runs just before this email is sent).
     // If the table isn't there yet, there is simply no discount to show.
@@ -224,7 +224,7 @@ export default async (req) => {
         payRow = { method: payRow?.method || null, status: 'paid' }
       }
     }
-    const payment = { method: payRow?.method || profile?.pay_by || null, status: payRow?.status || 'unpaid', instructions: process.env.PAYMENT_INSTRUCTIONS || '' }
+    const payment = { method: payRow?.method || profile?.pay_by || null, status: payRow?.status || 'unpaid', confirmed: !!payRow?.confirmed_without_payment_at, instructions: process.env.PAYMENT_INSTRUCTIONS || '' }
     message = orderConfirmationEmail({ rows, siteUrl, messengerFee, discount, discountLabel, basePrice, complimentary, payment })
     adminNotice = { rows, profile: profile || {}, messengerFee, discount, discountCodes, basePrice, complimentary }
   } else if (type === 'reheat_link') {

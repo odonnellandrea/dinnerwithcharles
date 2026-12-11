@@ -14,7 +14,7 @@ export function nextMonday(now = new Date()) {
 export function reheatGuideOpen(order, payment, now = new Date()) {
   if (!order || order.status === 'cancelled') return false
   if (order.status === 'delivered') return true
-  if (payment && payment.status === 'unpaid' && payment.method) return false
+  if (payment && payment.status === 'unpaid' && payment.method && !payment.confirmed_without_payment_at) return false
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit' }).formatToParts(now).map(p => [p.type, p.value]))
   const today = `${parts.year}-${parts.month}-${parts.day}`
   const day = String(order.delivery_date || '').slice(0, 10)

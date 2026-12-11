@@ -36,10 +36,10 @@ export default async (req) => {
   if (error) return json(500, { error: error.message })
   if (!rows?.length) return json(200, { date: now.date, sent: [], skipped: 'no orders waiting' })
 
-  // Nothing is confirmed until it's paid: an unpaid card or Zelle order isn't being delivered
+  // Nothing is confirmed until it's paid: an unpaid card or Zelle order isn't being delivered (unless the admin confirmed it without payment)
   const orderIds = [...new Set(rows.map(r => r.order_id))]
-  const { data: payRows } = await admin.from('order_payments').select('order_id, status, method').in('order_id', orderIds)
-  const unconfirmed = new Set((payRows || []).filter(p => p.status === 'unpaid' && p.method).map(p => p.order_id))
+  const { data: payRows } = await admin.from('order_payments').select('order_id, status, method, confirmed_without_payment_at').in('order_id', orderIds)
+  const unconfirmed = new Set((payRows || []).filter(p => p.status === 'unpaid' && p.method && !p.confirmed_without_payment_at).map(p => p.order_id))
 
   const sent = [], skipped = [], failed = []
   for (const orderId of orderIds) {

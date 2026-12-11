@@ -6,7 +6,7 @@ import { priceOrder, deliveryFeeFor, pricingFor } from '../lib/pricing'
 import { askReceived } from '../lib/receivePayment'
 import { awaySummary, isAwayOn } from '../lib/awayDates'
 import { nextMonday } from '../lib/deliveryDate'
-import DeliveryCharges from './DeliveryCharges'
+import DeliveryCharges, { smsLink } from './DeliveryCharges'
 import { useFolds } from '../lib/useFolds'
 
 const displayName = (p) => p.name || [p.first_name, p.last_name].filter(Boolean).join(' ') || p.email
@@ -40,6 +40,7 @@ export default function ThisWeek({ onOpenOrders }) {
   const [payments, setPayments] = useState({}) // order_id -> order_payments row
   const [receipts, setReceipts] = useState([]) // Zelle receipts the site couldn't match to an order
   const { closed, heading } = useFolds('dwc-thisweek-closed') // sections folded up, remembered in this browser
+  const [collect, setCollect] = useState([]) // confirmed without payment and still unpaid, any week
   const [charges, setCharges] = useState({}) // order_id -> delivery/Uber charges for this delivery date
   const [receiptPick, setReceiptPick] = useState({}) // receipt id -> order_id chosen in the picker
 
@@ -93,8 +94,10 @@ export default function ThisWeek({ onOpenOrders }) {
       const price = priceFor(payments[o.order_id]?.method || null)
       const pay = complimentary ? 'free' : 'unpaid' // default; the saved row wins at render time
       // Nothing is confirmed until it's paid. Orders placed before payments were recorded (no row) count as before.
-      const awaiting = payments[o.order_id]?.status === 'unpaid' && !complimentary
-      return { ...o, name: profile ? displayName(profile) : (o.name && !o.name.includes('@') ? o.name : o.email), entrees: count('entree'), sides: count('salad'), addons: count('addon'), total: price.total, tax: price.tax, price, priceFor, food: price.complimentary ? 0 : price.total - price.messengerFee, complimentary, pay, household: profile?.household === true, awaiting, phone: profile?.phone_number || profile?.delivery_phone || '',
+      const awaiting = payments[o.order_id]?.status === 'unpaid' && !complimentary && !payments[o.order_id]?.confirmed_without_payment_at
+      // Confirmed by hand before payment: counts for the kitchen, payment still due
+      const confirmedDue = payments[o.order_id]?.status === 'unpaid' && !complimentary && !!payments[o.order_id]?.confirmed_without_payment_at
+      return { ...o, name: profile ? displayName(profile) : (o.name && !o.name.includes('@') ? o.name : o.email), entrees: count('entree'), sides: count('salad'), addons: count('addon'), total: price.total, tax: price.tax, price, priceFor, food: price.complimentary ? 0 : price.total - price.messengerFee, complimentary, pay, household: profile?.household === true, awaiting, confirmedDue, phone: profile?.phone_number || profile?.delivery_phone || '',
         allergies: (profile?.allergies || '').trim(), health: (profile?.health_restrictions || '').trim(), preferences: (profile?.preference_restrictions || '').trim() }
     }).sort((a, b) => a.name.localeCompare(b.name))
 
@@ -117,6 +120,19 @@ export default function ThisWeek({ onOpenOrders }) {
     }))
     setDishes(Object.fromEntries(Object.entries(tally).map(([type, byName]) => [type, Object.values(byName).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))])))
     setOrdered(orders)
+    // Orders confirmed without payment that are still unpaid, from any week, for the Collect payment list
+    const dueIds = Object.values(payments).filter(p => p.status === 'unpaid' && p.confirmed_without_payment_at).map(p => p.order_id)
+    if (dueIds.length) {
+      const { data: dueRows } = await supabase.from('Orders').select('order_id, email, customer_name, delivery_date, status').in('order_id', dueIds)
+      const byOrder = (dueRows || []).reduce((acc, r) => { (acc[r.order_id] ||= []).push(r); return acc }, {})
+      setCollect(dueIds.map(id => {
+        const rows = (byOrder[id] || []).filter(r => r.status !== 'cancelled')
+        if (!rows.length) return null
+        const person = byEmail[String(rows[0].email).toLowerCase()]
+        const pay = payments[id]
+        return { order_id: id, email: String(rows[0].email).toLowerCase(), name: person ? displayName(person) : (rows[0].customer_name && !rows[0].customer_name.includes('@') ? rows[0].customer_name : rows[0].email), delivery_date: rows[0].delivery_date, delivered: rows.every(r => r.status === 'delivered'), total: (pay.amount_cents || 0) / 100, tax: (pay.tax_cents || 0) / 100, phone: person?.phone_number || person?.delivery_phone || '' }
+      }).filter(Boolean).sort((a, b) => String(a.delivery_date).localeCompare(String(b.delivery_date))))
+    } else setCollect([])
     setWaiting(stillWaiting.sort((a, b) => displayName(a).localeCompare(displayName(b))))
     setAway(awayPeople.sort((a, b) => displayName(a).localeCompare(displayName(b))))
     setInactive(inactivePeople.sort((a, b) => displayName(a).localeCompare(displayName(b))))
@@ -185,7 +201,7 @@ export default function ThisWeek({ onOpenOrders }) {
     if (saveError) { alert('Could not save the payment: ' + saveError.message); return false }
     setPayments(prev => ({ ...prev, [o.order_id]: { ...prev[o.order_id], ...row } }))
     // Paying is what confirms an order, so the confirmation email goes out now (once)
-    if (status === 'paid' && wasUnpaid && o.awaiting) sendOrderConfirmation(o.order_id)
+    if (status === 'paid' && wasUnpaid && (o.awaiting || o.confirmedDue)) sendOrderConfirmation(o.order_id) // an order confirmed earlier gets the paid receipt
     // Re-read the week so the order moves out of Awaiting payment, and the dish totals and counts include it
     load({ quiet: true })
     return true
@@ -196,6 +212,24 @@ export default function ThisWeek({ onOpenOrders }) {
       const res = await fetch('/.netlify/functions/send-email', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` }, body: JSON.stringify({ type: 'order_confirmation', order_id: orderId }) })
       if (!res.ok) { const { error } = await res.json().catch(() => ({})); alert('Marked paid, but the confirmation email failed: ' + (error || res.status)) }
     } catch (err) { alert('Marked paid, but the confirmation email failed: ' + err.message) }
+  }
+  // Confirm an unpaid order by hand (a regular customer): it counts for the kitchen, the customer gets the
+  // confirmation email saying payment is due, and the reminders and the Collect payment list take it from there.
+  const confirmWithoutPayment = async (o) => {
+    const first = String(o.name || '').split(' ')[0]
+    if (!window.confirm(`Confirm ${o.name}'s order without payment?\n\nIt counts for the kitchen, and ${first} gets a confirmation email saying $${o.total.toFixed(2)} is due. They're reminded automatically (the day after, and on delivery morning), and you can text them the pay link from "Collect payment".`)) return
+    const now = new Date().toISOString()
+    const existing = payments[o.order_id]
+    const { error: confirmError } = await supabase.from('order_payments').upsert({ order_id: o.order_id, email: o.email, status: 'unpaid', method: existing?.method || 'zelle', amount_cents: existing?.amount_cents ?? Math.round(o.total * 100), confirmed_without_payment_at: now, updated_at: now }, { onConflict: 'order_id' })
+    if (confirmError) { alert('Could not confirm the order: ' + confirmError.message); return }
+    setPayments(prev => ({ ...prev, [o.order_id]: { ...prev[o.order_id], status: 'unpaid', confirmed_without_payment_at: now } }))
+    sendOrderConfirmation(o.order_id)
+    load({ quiet: true })
+  }
+  const payLinkText = (c) => `Hi ${String(c.name).split(' ')[0]}, a reminder that payment of $${c.total.toFixed(2)} is due for your Dinner with Charles order${c.delivery_date ? ` on ${new Date(`${c.delivery_date}T12:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}` : ''}. You can pay by Zelle or cash, or by card here: ${window.location.origin}/?pay=${encodeURIComponent(c.order_id)} Thank you!`
+  const markCollectPaid = async (c) => {
+    if (!window.confirm(`Mark ${c.name}'s $${c.total.toFixed(2)} as paid?`)) return
+    await setPayment({ order_id: c.order_id, email: c.email, name: c.name, total: c.total, tax: c.tax, confirmedDue: true, awaiting: false }, 'paid')
   }
   const cancelOrder = async (o) => {
     if (!window.confirm(`Cancel ${o.name}'s order? They'll be able to place a new one for this delivery date.`)) return
@@ -278,6 +312,7 @@ export default function ThisWeek({ onOpenOrders }) {
                   <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
                     {o.phone && <a href={`sms:${String(o.phone).replace(/[^\d+]/g, '')}&body=${encodeURIComponent(methodOf(o) === 'card' ? `Hi ${o.name.split(' ')[0]}, your Dinner with Charles order for Monday is saved but the card payment didn’t go through, so it isn’t confirmed yet. You can finish it under Order History at dinnerwithcharles.com, or let us know if you’d rather pay by Zelle or cash.` : `Hi ${o.name.split(' ')[0]}, your Dinner with Charles order for Monday is saved and waiting on your $${o.total.toFixed(0)} payment. Once it lands we’ll confirm it. Thank you!`)}`} style={{ padding: '5px 12px', background: 'var(--a-green)', color: 'var(--a-cream)', fontSize: '12px', fontWeight: '600', textDecoration: 'none' }}>Text</a>}
                     <button onClick={() => setPayment(o, 'paid')} style={{ padding: '5px 12px', background: 'var(--a-surface)', color: 'var(--a-green)', border: '1px solid var(--a-green)', fontSize: '12px', fontWeight: '600', cursor: 'pointer', fontFamily: 'inherit' }}>Mark paid · confirms</button>
+                    <button onClick={() => confirmWithoutPayment(o)} style={{ padding: '5px 12px', background: 'var(--a-green)', color: 'var(--a-cream)', border: 'none', fontSize: '12px', fontWeight: '600', cursor: 'pointer', fontFamily: 'inherit' }}>Confirm without payment</button>
                     <button onClick={() => cancelOrder(o)} style={{ ...quietLink, color: 'var(--a-bad-ink)' }}>Cancel order</button>
                   </div>
                 </div>
@@ -285,6 +320,35 @@ export default function ThisWeek({ onOpenOrders }) {
               </>)}
             </div>
           )}
+
+          {collect.length > 0 && (() => {
+            const t = new Date(); const today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
+            const shortDate = (d) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+            return (
+              <div style={{ ...card, border: '1px solid var(--a-warn-border)' }}>
+                {heading('collect', `Collect payment (${collect.length})`, { color: 'var(--a-warn-ink)', margin: '0 0 4px 0' })}
+                <div hidden={!!closed.collect}>
+                  <p style={{ margin: '0 0 10px 0', fontSize: '12px', color: 'var(--a-muted)' }}>Confirmed without payment and still unpaid. Reminder emails go out on their own before delivery; once an order is delivered, text the pay link from here.</p>
+                  {collect.map(c => {
+                    const overdue = c.delivery_date < today || c.delivered
+                    return (
+                      <div key={c.order_id} style={{ padding: '8px 0', borderTop: '1px solid var(--a-hair)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
+                          <span style={{ fontSize: '14px', fontWeight: '600', color: 'var(--a-ink)' }}>{c.name} <span style={{ fontWeight: '500', fontSize: '12px', color: overdue ? 'var(--a-bad-ink)' : 'var(--a-muted)' }}>· {overdue ? `delivered ${shortDate(c.delivery_date)}, unpaid` : `delivers ${shortDate(c.delivery_date)}`}</span></span>
+                          <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--a-ink)' }}>${c.total.toFixed(2)}</span>
+                        </div>
+                        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center', marginTop: '6px' }}>
+                          {c.phone ? <a href={smsLink(c.phone, payLinkText(c))} style={{ padding: '5px 12px', background: 'var(--a-green)', color: 'var(--a-cream)', fontSize: '12px', fontWeight: '600', textDecoration: 'none' }}>Text pay link</a> : <span style={{ fontSize: '12px', color: 'var(--a-muted)' }}>No phone number on file</span>}
+                          <button onClick={() => navigator.clipboard?.writeText(payLinkText(c))} style={quietLink}>Copy message</button>
+                          <button onClick={() => markCollectPaid(c)} style={quietLink}>Mark paid</button>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )
+          })()}
 
           {ordered.length > 0 && (
             <div style={card}>
@@ -425,6 +489,7 @@ export default function ThisWeek({ onOpenOrders }) {
                     {pay === 'paid' ? pill(`Paid${methodOf(o) ? ' · ' + methodOf(o) : ''}${verifiedTag(o)}`, 'done')
                       : pay === 'processing' ? pill('Bank transfer on its way', 'soft')
                       : pay === 'free' ? pill('Free', 'done')
+                      : o.confirmedDue ? pill(`Confirmed · payment due${methodOf(o) ? ' · ' + methodOf(o) : ''}`, 'warn')
                       : pill(methodOf(o) ? `Awaiting payment · ${methodOf(o)}` : 'Unpaid', 'warn')}
                   </div>
                   {/* Solid buttons only for what is still to do; everything else is a quiet link */}

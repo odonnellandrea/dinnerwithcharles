@@ -31,6 +31,11 @@ function paymentLine(price, payment, memoName = '') {
   if (price.complimentary) return p('This order is on us. Nothing to pay.')
   if (price.total <= 0) return p('Covered by your gift credit. Nothing to pay.')
   const m = payment?.method, st = payment?.status
+  // Confirmed by the admin before payment (a regular customer): the order is on, the payment is due
+  if (payment?.confirmed && st !== 'paid' && st !== 'processing') {
+    const how = payment?.instructions ? escapeHtml(payment.instructions) : 'Zelle or cash'
+    return p(`Your order is confirmed. Payment of ${total} is due: please send it by ${how}. ${memo} You can also pay by card from your order page.`)
+  }
   if (m === 'card' && st === 'paid') return p(`Paid ${total} by card. Thank you.`)
   if (m === 'bank' && st === 'paid') return p(`Paid ${total} by bank transfer. Thank you.`)
   if (st === 'paid') return p(`Paid ${total}${m === 'zelle' ? ' by Zelle' : m === 'cash' ? ' in cash' : ''}. Thank you, your order is confirmed.`)
@@ -127,7 +132,7 @@ export function orderConfirmationEmail({ rows, siteUrl, messengerFee = 0, discou
     </tr>`
 
   // Nothing is confirmed until it's paid: an unpaid order is "received", a paid one "confirmed"
-  const awaiting = !price.complimentary && price.total > 0 && payment && payment.status !== 'paid' && payment.status !== 'processing' && payment.status !== 'free'
+  const awaiting = !price.complimentary && price.total > 0 && payment && !payment.confirmed && payment.status !== 'paid' && payment.status !== 'processing' && payment.status !== 'free'
   const body = `
     ${eyebrow(awaiting ? 'Order received' : 'Order confirmed')}
     <h1 style="margin:0 0 20px 0;font-size:28px;line-height:1.25;font-weight:600;color:${GREEN};">${greet(awaiting ? 'We have your order' : 'Thank you', name)}</h1>
@@ -521,6 +526,27 @@ export function deliveryChargeEmail({ charge, siteUrl, zelleTotal, cardTotal, in
   return {
     subject: `Your delivery fee${deliveryDate ? ` for ${deliveryDate}` : ''}`,
     html: layout({ siteUrl, preheader: `Delivery fee ${money(zelleTotal)}. Pay by card or Zelle.`, body })
+  }
+}
+
+// To a customer whose order the admin confirmed before payment: the order is on, the payment is due.
+// stage 'soon' = the day after confirming, 'today' = the morning of delivery.
+export function paymentDueEmail({ rows, siteUrl, total, stage = 'soon', instructions = '' }) {
+  const first = rows[0]
+  const name = firstName(first.customer_name)
+  const deliveryDate = formatDeliveryDate(first.delivery_date)
+  const payUrl = `${siteUrl}/?pay=${encodeURIComponent(first.order_id)}`
+  const memoName = first.customer_name && !String(first.customer_name).includes('@') ? first.customer_name : 'your name'
+  const body = `
+    ${eyebrow('Payment due')}
+    <h1 style="margin:0 0 20px 0;font-size:28px;line-height:1.25;font-weight:600;color:${GREEN};">${greet(stage === 'today' ? 'Your dinners arrive today' : 'A quick reminder about payment', name)}</h1>
+    <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;">${stage === 'today' ? `Your order is on its way today, ${escapeHtml(deliveryDate)}.` : `Your order for ${escapeHtml(deliveryDate)} is confirmed.`} Payment of <strong style="color:${GREEN};">${money(total)}</strong> is still due.</p>
+    <p style="margin:0 0 28px 0;font-size:16px;line-height:1.7;">Please send it by ${instructions ? escapeHtml(instructions) : 'Zelle or cash'} with “${escapeHtml(memoName)}” in the memo, or pay by card below. If you've already paid, thank you, and please ignore this.</p>
+    ${button(payUrl, 'Pay by card')}
+    ${orderNumber(first.order_id) ? `<p style="margin:28px 0 0 0;font-size:13px;color:${MUTED};">Order ${orderNumber(first.order_id)}</p>` : ''}`
+  return {
+    subject: stage === 'today' ? `Payment due for today's delivery` : `Payment due for your ${deliveryDate} order`,
+    html: layout({ siteUrl, preheader: `Payment of ${money(total)} is due for your ${deliveryDate} order.`, body })
   }
 }
 

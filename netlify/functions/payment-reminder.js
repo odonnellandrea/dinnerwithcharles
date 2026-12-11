@@ -1,7 +1,8 @@
 import { Resend } from 'resend'
 import { createClient } from '@supabase/supabase-js'
-import { paymentReminderEmail } from '../emails/templates.js'
+import { paymentReminderEmail, paymentDueEmail } from '../emails/templates.js'
 import { priceStoredOrder } from '../lib/orderPrice.js'
+import { paymentDueStage } from '../lib/paymentDue.js'
 
 // Runs every hour (Netlify scheduled function). Any order whose card checkout was started more than
 // an hour ago and never finished gets one email: it's saved, not confirmed, here's the link to pay.
@@ -25,7 +26,7 @@ export default async (req) => {
 
   const { data: pending, error } = await admin.from('order_payments')
     .select('order_id, email, amount_cents, note, updated_at, method')
-    .eq('status', 'unpaid').or('method.is.null,method.in.(card,bank,zelle,cash)').lt('updated_at', hourAgo)
+    .eq('status', 'unpaid').is('confirmed_without_payment_at', null).or('method.is.null,method.in.(card,bank,zelle,cash)').lt('updated_at', hourAgo)
   if (error) return json(500, { error: error.message })
 
   const sent = [], skipped = []
@@ -45,5 +46,29 @@ export default async (req) => {
       sent.push(p.order_id)
     }
   }
-  return json(200, { sent, skipped })
+
+  // Orders the admin confirmed before payment: a reminder the day after confirming, and one on the morning of
+  // delivery (8am New York or later). After delivery the admin collects from "Collect payment" on This Week.
+  const { data: due, error: dueError } = await admin.from('order_payments')
+    .select('order_id, email, amount_cents, method, confirmed_without_payment_at, reminder_count')
+    .eq('status', 'unpaid').not('confirmed_without_payment_at', 'is', null)
+  if (dueError) console.error('payment-due lookup failed:', dueError)
+  const dueSent = []
+  for (const p of due || []) {
+    const { data: rows } = await admin.from('Orders').select('*').eq('order_id', p.order_id)
+    const live = (rows || []).filter(r => r.status !== 'cancelled')
+    if (!live.length) continue
+    const stage = paymentDueStage({ deliveryDate: live[0].delivery_date, confirmedAt: p.confirmed_without_payment_at, reminderCount: p.reminder_count || 0 })
+    if (!stage) continue
+    let total = (p.amount_cents || 0) / 100
+    if (!p.amount_cents) { const priced = await priceStoredOrder(admin, p.order_id, p); if (priced?.complimentary || !priced?.total) continue; total = priced.total }
+    const message = paymentDueEmail({ rows: live, siteUrl, total, stage, instructions: process.env.PAYMENT_INSTRUCTIONS || '' })
+    const { data, error: sendError } = await resend.emails.send({ from: EMAIL_FROM, replyTo: EMAIL_REPLY_TO, to: live[0].email, subject: message.subject, html: message.html })
+    await admin.rpc('log_email', { p_kind: 'payment_due', p_email: live[0].email, p_subject: message.subject, p_status: sendError ? 'failed' : 'sent', p_resend_id: data?.id || null, p_error: sendError ? (sendError.message || String(sendError)) : null, p_order_id: p.order_id, p_delivery_date: live[0].delivery_date }).then(() => {}, () => {})
+    if (!sendError) {
+      await admin.from('order_payments').update({ reminder_count: stage === 'today' ? 2 : 1, last_reminded_at: new Date().toISOString() }).eq('order_id', p.order_id)
+      dueSent.push({ order_id: p.order_id, stage })
+    }
+  }
+  return json(200, { sent, skipped, dueSent })
 }
