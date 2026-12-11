@@ -49,7 +49,7 @@ export default function OrdersList({
     if (o.status !== 'cancelled') {
       const pay = paymentOf(o).status
       const m = { card: 'card', bank: 'bank', zelle: 'Zelle', cash: 'cash' }[paymentOf(o).method] || ''
-      out.push(pay === 'paid' ? [`Paid${m ? ' · ' + m : ''}`, 'good'] : pay === 'processing' ? ['Bank transfer on its way', 'warn'] : pay === 'free' ? ['Free', 'muted'] : [m ? `Awaiting payment · ${m}` : 'Unpaid', 'bad'])
+      out.push(pay === 'paid' ? [`Paid${m ? ' · ' + m : ''}`, 'good'] : pay === 'processing' ? ['Bank transfer on its way', 'warn'] : pay === 'free' ? ['Free', 'muted'] : [m ? `Awaiting payment · ${m}` : 'Pending', 'bad'])
     }
     if (isHousehold(o)) out.push(['Household', 'muted'])
     if (o.rows.some(r => (r.special_notes || '').trim())) out.push(['Kitchen note', 'muted'])
@@ -68,7 +68,7 @@ export default function OrdersList({
     const live = g.orders.filter(o => o.status !== 'cancelled' && !isHousehold(o))
     const expected = live.reduce((n, o) => { const t = orderTotal(o); return n + (t.complimentary ? 0 : t.total) }, 0)
     const unpaid = live.filter(o => paymentOf(o).status === 'unpaid').length
-    return [plural(live.length, 'order'), money(expected), unpaid ? `${unpaid} unpaid` : 'all settled'].join(' · ')
+    return [plural(live.length, 'order'), money(expected), unpaid ? `${unpaid} pending` : 'all settled'].join(' · ')
   }
 
   const detail = (o) => {
@@ -100,7 +100,7 @@ export default function OrdersList({
           kv('Total', total.complimentary ? 'Complimentary' : money(total.total)),
           total.discount ? kv('Discount', `−${money(total.discount)}`) : null,
           total.messengerFee ? kv('Courier', money(total.messengerFee)) : null,
-          kv('Payment', `${pay.status === 'paid' ? 'Paid' : pay.status === 'processing' ? 'Bank transfer on its way' : pay.status === 'free' ? 'Free' : 'Unpaid'}${pay.method ? ' · ' + ({ card: 'card', bank: 'bank', zelle: 'Zelle', cash: 'cash' }[pay.method] || pay.method) : ''}`)
+          kv('Payment', `${pay.status === 'paid' ? 'Paid' : pay.status === 'processing' ? 'Bank transfer on its way' : pay.status === 'free' ? 'Free' : 'Pending'}${pay.method ? ' · ' + ({ card: 'card', bank: 'bank', zelle: 'Zelle', cash: 'cash' }[pay.method] || pay.method) : ''}`)
         ])}
 
         {/* Solid buttons only for the next step; the rest are quiet links */}
@@ -114,7 +114,7 @@ export default function OrdersList({
               {o.status === 'delivered' && <button onClick={() => onUndelivered(o)} style={quiet}>Mark undelivered</button>}
               {o.status !== 'cancelled' && <button onClick={() => onResend(o)} style={quiet}>Send reheat email again</button>}
               {o.status !== 'delivered' && onSendConfirmation && <button onClick={() => onSendConfirmation(o)} style={quiet}>Send confirmation email</button>}
-              {pay.status !== 'unpaid' && <button onClick={() => setPayment(o, 'unpaid')} style={quiet}>Mark unpaid</button>}
+              {pay.status !== 'unpaid' && <button onClick={() => setPayment(o, 'unpaid')} style={quiet}>Mark pending</button>}
               {pay.status === 'free' && <button onClick={() => setPayment(o, 'paid')} style={quiet}>Mark paid</button>}
               {pay.status !== 'free' && <button onClick={() => setPayment(o, 'free')} style={quiet}>Mark free</button>}
               {(o.status === 'pending' || o.status === 'confirmed') && <button onClick={() => onCancel(o)} style={danger}>Cancel order</button>}
@@ -175,7 +175,7 @@ export default function OrdersList({
           <button key={key} onClick={() => setStatusFilter(statusFilter === key ? 'all' : key)} style={chipStyle(statusFilter === key, true)}>{label}</button>
         ))}
         <span style={{ width: '8px' }} />
-        {[['unpaid', 'Unpaid'], ['paid', 'Paid'], ['free', 'Free']].map(([key, label]) => (
+        {[['unpaid', 'Pending'], ['paid', 'Paid'], ['free', 'Free']].map(([key, label]) => (
           <button key={key} onClick={() => setPaymentFilter(paymentFilter === key ? 'all' : key)} style={chipStyle(paymentFilter === key, true)}>{label}</button>
         ))}
       </div>
