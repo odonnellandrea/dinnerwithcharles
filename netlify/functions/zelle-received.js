@@ -1,15 +1,17 @@
 import { Resend } from 'resend'
 import { createClient } from '@supabase/supabase-js'
-import { priceOrder, deliveryFeeFor, deliveryForReceived, pricingFor, paymentSnapshot } from '../../src/lib/pricing.js'
+import { priceOrder, deliveryFeeFor, pricingFor } from '../../src/lib/pricing.js'
 import { sendOrderEmails } from '../lib/orderEmails.js'
-import { matchReceipt, parseChaseZelle } from '../lib/zelleMatch.js'
+import { matchReceipt, parseChaseZelle, paidRowFor } from '../lib/zelleMatch.js'
 
 // POST /.netlify/functions/zelle-received  with header x-zelle-secret: <ZELLE_WEBHOOK_SECRET>
 // Body: { sender, amount_cents, memo, transaction, sent_on }  (or { text } of the Chase email, which is parsed here)
 // Called by the Gmail script in docs/zelle-forwarder.gs for every "You received money with Zelle" email.
-// Finds the one order waiting on Zelle or cash that fits (name in the memo or sender, and the
-// amount), marks it paid, and sends the confirmation. Anything it can't place is kept in
-// zelle_receipts for the admin to match by hand on This Week. Each transaction is handled once.
+// Finds the one order waiting on Zelle or cash that belongs to the sender (their name, or a known payer
+// alias; the memo's date picks the week), marks it paid, and sends the confirmation. See netlify/lib/zelleMatch.js.
+// An amount alone never places a payment, and a payment never changes what an order costs: when the amount
+// isn't exact it is recorded as short or over. Anything it can't place with confidence is kept in zelle_receipts
+// for the admin to match by hand on This Week. Each transaction is handled once.
 //
 // Netlify env: ZELLE_WEBHOOK_SECRET (the same value lives in the Gmail script), SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY.
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL
@@ -68,10 +70,10 @@ export default async (req) => {
       const live = (rows || []).filter(r => r.status !== 'cancelled')
       if (!live.length || live[0].delivery_date < weekAgo) continue
       const { data: profile } = await admin.from('users').select('*').ilike('email', w.email).maybeSingle()
-      linkable.push({ order_id: w.order_id, name: [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || profile?.name || '', expected_cents: w.amount_cents, note: w.note })
+      linkable.push({ order_id: w.order_id, email: w.email, delivery_date: live[0].delivery_date, name: [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || profile?.name || '', expected_cents: w.amount_cents, note: w.note })
     }
     const linked = matchReceipt(receipt, linkable)
-    if (linked.match && linked.reason !== 'amount alone') {
+    if (linked.match) {
       const note = `${linked.match.note ? linked.match.note + ' · ' : ''}Zelle seen: ${receipt.sender}${receipt.memo ? ` · memo "${receipt.memo}"` : ''} · txn ${receipt.transaction}`
       await admin.from('order_payments').update({ zelle_txn: receipt.transaction, note, updated_at: new Date().toISOString() }).eq('order_id', linked.match.order_id)
       await admin.from('zelle_receipts').insert({ transaction: receipt.transaction, sender: receipt.sender, amount_cents: receipt.amount_cents, memo: receipt.memo || null, sent_on: receipt.sent_on || null, status: 'matched', order_id: linked.match.order_id, note: 'Linked to an order already marked paid' })
@@ -87,16 +89,12 @@ export default async (req) => {
 
   // Mark the order paid (this is what confirms it) and send the confirmation once
   const { data: before } = await admin.from('order_payments').select('status').eq('order_id', match.order_id).maybeSingle()
-  // Within the dollar allowance but not exact: the order's delivery fee is adjusted so its breakdown adds up to what arrived
-  const fit = receipt.amount_cents !== match.expected_cents ? deliveryForReceived(match.price, receipt.amount_cents) : null
-  const priced = fit ? { ...match.price, messengerFee: fit.delivery_cents / 100, tax: (fit.total_cents - Math.round((match.price.subtotal - match.price.discount) * 100) - fit.delivery_cents) / 100, total: fit.total_cents / 100 } : match.price
-  const row = {
-    order_id: match.order_id, email: match.email, status: 'paid', method: 'zelle', ...paymentSnapshot(priced), paid_via: 'auto', zelle_txn: receipt.transaction, amount_cents: receipt.amount_cents, ...(fit ? { delivery_override_cents: fit.delivery_cents } : {}),
-    paid_at: new Date().toISOString(), note: `Zelle from ${receipt.sender}${receipt.memo ? ` · memo "${receipt.memo}"` : ''} · txn ${receipt.transaction}`, updated_at: new Date().toISOString()
-  }
+  // The order keeps its own price; a payment that isn't exact is recorded as short or over, never used to rewrite it (see paidRowFor)
+  const { row, diff } = paidRowFor({ match, receipt })
+  const money = (c) => `$${(Math.abs(c) / 100).toFixed(2)}`
   const { error: payError } = await admin.from('order_payments').upsert(row, { onConflict: 'order_id' })
   if (payError) return json(500, { error: payError.message })
-  await admin.from('zelle_receipts').insert({ ...base, status: 'matched', order_id: match.order_id, note: reason })
+  await admin.from('zelle_receipts').insert({ ...base, status: 'matched', order_id: match.order_id, note: diff ? `${reason} · ${diff < 0 ? 'short' : 'over'} by ${money(diff)}` : reason })
 
   let emailed = false
   if (before?.status !== 'paid' && process.env.RESEND_API_KEY) {
@@ -106,6 +104,6 @@ export default async (req) => {
       emailed = true
     } catch (err) { console.error('Order emails failed:', err) }
   }
-  const short = receipt.amount_cents !== match.expected_cents ? { expected: match.expected_cents / 100, received: receipt.amount_cents / 100 } : {}
+  const short = diff ? { expected: match.expected_cents / 100, received: receipt.amount_cents / 100, difference: diff / 100 } : {}
   return json(200, { matched: true, order_id: match.order_id, name: match.name, reason, emailed, ...short })
 }
