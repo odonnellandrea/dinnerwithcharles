@@ -30,7 +30,7 @@ function App() {
   const [resetLinkFailed, setResetLinkFailed] = useState(RESET_LINK_FAILED)
   // An admin who is also a customer (Rob) can switch to the ordering side and back
   const [adminView, setAdminView] = useState('admin') // 'admin' | 'customer'
-  // An admin looking at the customer app as one customer (read-only): that customer's row, or null
+  // An admin in the customer app as one customer: { customer, mode: 'view' | 'order' }, or null
   const [previewCustomer, setPreviewCustomer] = useState(null)
 
   useEffect(() => {
@@ -120,7 +120,7 @@ function App() {
   // Admins get the dashboard. One with an approved customer profile can also order.
   if (isAdminEmail(user?.email)) {
     const canOrder = approvalStatus === 'approved'
-    if (previewCustomer) return <CustomerPreview customer={previewCustomer} onExit={() => setPreviewCustomer(null)} />
+    if (previewCustomer) return <CustomerPreview customer={previewCustomer.customer} mode={previewCustomer.mode} onExit={() => setPreviewCustomer(null)} />
     if (canOrder && adminView === 'customer') {
       return <GuestApp user={user} onLogout={handleLogout} onAdmin={() => setAdminView('admin')} />
     }

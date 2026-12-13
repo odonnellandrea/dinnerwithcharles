@@ -8,16 +8,16 @@ const client = createClient(
   import.meta.env.VITE_SUPABASE_KEY
 )
 
-// Preview mode: the admin looking at the app as a customer sees their real data but can't change
-// any of it. While it's on, every write (insert, update, upsert, delete, and any rpc that isn't
-// a pure read) quietly does nothing and reports "Preview only", so a tap on a button can never
-// order, pay, or edit on a customer's behalf.
-let readOnly = false
-export const setReadOnly = (on) => { readOnly = !!on }
-export const isReadOnly = () => readOnly
+// While the admin is looking at the customer app as one customer, writes are held back:
+//   'view'  (View as customer): nothing is saved. Every insert, update, upsert, delete and rpc quietly does
+//           nothing and reports "Preview only", so a tap can never order, pay or edit for them.
+//   'order' (Order for customer): the order itself can be saved (Orders insert) and its discounts applied
+//           for that customer; everything else stays blocked.
+// In both, the discount lookups ask about the customer, not the signed-in admin.
+let mode = null, asEmail = ''
+export const setPreviewMode = (m, email = '') => { mode = m || null; asEmail = String(email || '').toLowerCase() }
+export const previewMode = () => mode
 
-// (my_pending_discount reads the signed-in user's own discount, which would be the admin's, so it is blocked too)
-const READ_ONLY_RPCS = new Set([])
 const WRITES = new Set(['insert', 'update', 'upsert', 'delete'])
 const BLOCKED = { data: null, error: { message: 'Preview only: nothing is saved.' }, count: null, status: 0, statusText: 'Preview only' }
 
@@ -35,13 +35,20 @@ export const supabase = new Proxy(client, {
     if (prop === 'from') {
       return (table) => new Proxy(target.from(table), {
         get(query, p) {
-          if (readOnly && WRITES.has(p)) return blockedChain
+          if (mode && WRITES.has(p) && !(mode === 'order' && table === 'Orders' && p === 'insert')) return blockedChain
           const v = query[p]
           return typeof v === 'function' ? v.bind(query) : v
         }
       })
     }
-    if (prop === 'rpc') return (name, ...args) => readOnly && !READ_ONLY_RPCS.has(name) ? blockedChain()() : target.rpc(name, ...args)
+    if (prop === 'rpc') {
+      return (name, args) => {
+        if (!mode) return target.rpc(name, args)
+        if (name === 'my_pending_discount') return target.rpc('admin_pending_discount', { addr: asEmail })
+        if (name === 'redeem_discounts' && mode === 'order') return target.rpc('admin_redeem_discounts', args)
+        return blockedChain()()
+      }
+    }
     const v = target[prop]
     return typeof v === 'function' ? v.bind(target) : v
   }

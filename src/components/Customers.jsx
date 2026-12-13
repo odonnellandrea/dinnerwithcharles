@@ -169,7 +169,8 @@ export default function Customers({ customers, loading, loginStats, awayByUser, 
         {c.approval_status !== 'approved' && <button onClick={() => onApprove(c.id)} style={btn('primary')}>Approve</button>}
         {c.approval_status === 'paused' && <button onClick={() => onSetStatus(c.id, 'approved')} style={btn('primary')}>Resume</button>}
         <button onClick={() => onEdit(c)} style={btn()}>Edit details</button>
-        {onPreview && c.approval_status === 'approved' && <button onClick={() => onPreview(c)} title="See the customer app exactly as they see it. Nothing you do there is saved." style={btn()}>View as customer</button>}
+        {onPreview && c.approval_status === 'approved' && <button onClick={() => onPreview({ customer: c, mode: 'view' })} title="See the customer app exactly as they see it. Nothing you do there is saved." style={btn()}>View as customer</button>}
+        {onPreview && c.approval_status === 'approved' && <button onClick={() => onPreview({ customer: c, mode: 'order' })} title="Place an order for them in the customer app, with their discounts applied. They get the usual confirmation email." style={btn()}>Order for customer</button>}
         <button onClick={() => toggle(setShowAnswers)(c.id)} style={btn('quiet')}>{showAnswers[c.id] ? 'Hide answers' : 'All answers'}</button>
         {c.approval_status === 'approved' && (
           <button onClick={() => onSetInactive(c.id, !c.inactive)} title={c.inactive ? 'Count them as expected to order again' : "They keep their login and emails, but This Week won't count them as not yet ordered"} style={btn('quiet')}>

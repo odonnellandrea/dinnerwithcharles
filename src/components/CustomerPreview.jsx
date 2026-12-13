@@ -1,34 +1,39 @@
 import React, { useEffect } from 'react'
 import GuestApp from './GuestApp'
-import { setReadOnly } from '../lib/supabase'
+import { setPreviewMode } from '../lib/supabase'
 
-// The admin's "View as customer": the real customer app, loaded with that customer's own orders,
-// payments and profile, but read-only. Writes to the database are blocked in lib/supabase.js, and
-// calls to the server functions (checkout, emails, payment sync) are blocked here, so nothing the
-// admin taps can order, pay, email or edit anything.
-export default function CustomerPreview({ customer, onExit }) {
-  // Turn read-only on before the customer app renders anything, and off again on the way out
-  setReadOnly(true)
+// The admin's two ways into the customer app as one customer. Both load that customer's own orders,
+// payments and profile, with the signed-in admin's access:
+//   mode 'view'  - "View as customer": read-only. Nothing is saved, paid, emailed or edited.
+//   mode 'order' - "Order for customer": the order is placed on their behalf the same way the app does it
+//                  (their discounts applied, the usual confirmation email sent to them); nothing else can change.
+// The database side of that is in lib/supabase.js. Here, calls to the server functions are held back too:
+// in 'view' all of them, in 'order' only the confirmation email gets through.
+export default function CustomerPreview({ customer, mode = 'view', onExit }) {
+  // Set before the customer app renders anything, and cleared on the way out
+  setPreviewMode(mode, customer.email)
   useEffect(() => {
     const realFetch = window.fetch
     window.fetch = (input, init) => {
       const url = typeof input === 'string' ? input : input?.url || ''
-      if (url.includes('/.netlify/functions/')) {
+      if (url.includes('/.netlify/functions/') && !(mode === 'order' && url.includes('/send-email'))) {
         return Promise.resolve(new Response(JSON.stringify({ error: 'Preview only: nothing is sent or saved.' }), { status: 403, headers: { 'Content-Type': 'application/json' } }))
       }
       return realFetch(input, init)
     }
-    return () => { window.fetch = realFetch; setReadOnly(false) }
-  }, [])
+    return () => { window.fetch = realFetch; setPreviewMode(null) }
+  }, [mode])
 
   const name = customer.name || customer.email
   return (
     <div>
       <div style={{ position: 'sticky', top: 0, zIndex: 1000, background: '#083525', color: '#faf8f3', padding: '10px 16px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '16px', flexWrap: 'wrap', fontSize: '13px', letterSpacing: '0.02em' }}>
-        <span>Viewing as <strong style={{ color: '#D4A373' }}>{name}</strong> · preview only, nothing you do here is saved</span>
-        <button onClick={onExit} style={{ background: '#D4A373', color: '#083525', border: 'none', padding: '6px 14px', fontSize: '12px', fontWeight: 600, letterSpacing: '0.04em', cursor: 'pointer' }}>Exit preview</button>
+        {mode === 'order'
+          ? <span>Ordering for <strong style={{ color: '#D4A373' }}>{name}</strong> · the order is saved to their account and they get the usual confirmation email</span>
+          : <span>Viewing as <strong style={{ color: '#D4A373' }}>{name}</strong> · preview only, nothing you do here is saved</span>}
+        <button onClick={onExit} style={{ background: '#D4A373', color: '#083525', border: 'none', padding: '6px 14px', fontSize: '12px', fontWeight: 600, letterSpacing: '0.04em', cursor: 'pointer' }}>{mode === 'order' ? 'Done' : 'Exit preview'}</button>
       </div>
-      <GuestApp key={customer.id} user={{ id: customer.id, email: customer.email }} onLogout={onExit} onAdmin={onExit} />
+      <GuestApp key={`${customer.id}-${mode}`} user={{ id: customer.id, email: customer.email }} onLogout={onExit} onAdmin={onExit} />
     </div>
   )
 }
