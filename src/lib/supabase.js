@@ -11,8 +11,9 @@ const client = createClient(
 // While the admin is looking at the customer app as one customer, writes are held back:
 //   'view'  (View as customer): nothing is saved. Every insert, update, upsert, delete and rpc quietly does
 //           nothing and reports "Preview only", so a tap can never order, pay or edit for them.
-//   'order' (Order for customer): the order itself can be saved (Orders insert) and its discounts applied
-//           for that customer; everything else stays blocked.
+//   'order' (Order for customer): the same blocks. The order itself is not saved from the browser: the screen
+//           hands it to the admin-place-order server function, which saves it as the customer's order marked as
+//           placed by the admin.
 // In both, the discount lookups ask about the customer, not the signed-in admin.
 let mode = null, asEmail = ''
 export const setPreviewMode = (m, email = '') => { mode = m || null; asEmail = String(email || '').toLowerCase() }
@@ -35,7 +36,7 @@ export const supabase = new Proxy(client, {
     if (prop === 'from') {
       return (table) => new Proxy(target.from(table), {
         get(query, p) {
-          if (mode && WRITES.has(p) && !(mode === 'order' && table === 'Orders' && p === 'insert')) return blockedChain
+          if (mode && WRITES.has(p)) return blockedChain
           const v = query[p]
           return typeof v === 'function' ? v.bind(query) : v
         }
@@ -45,7 +46,6 @@ export const supabase = new Proxy(client, {
       return (name, args) => {
         if (!mode) return target.rpc(name, args)
         if (name === 'my_pending_discount') return target.rpc('admin_pending_discount', { addr: asEmail })
-        if (name === 'redeem_discounts' && mode === 'order') return target.rpc('admin_redeem_discounts', args)
         return blockedChain()()
       }
     }

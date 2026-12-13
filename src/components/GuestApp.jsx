@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { supabase } from '../lib/supabase'
+import { supabase, previewMode } from '../lib/supabase'
 import ReheatInstructions from './ReheatInstructions'
 import NotificationSettings from './NotificationSettings'
 import PasswordForm from './PasswordForm'
@@ -528,6 +528,24 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
           })
         }
       })
+
+      // The admin ordering for this customer: the server saves it as their order, marked as placed by the admin,
+      // takes their discounts off, records the payment due and sends them the confirmation
+      if (previewMode() === 'order') {
+        const { data: { session } } = await supabase.auth.getSession()
+        const res = await fetch('/.netlify/functions/admin-place-order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token}` },
+          body: JSON.stringify({ customer_email: user.email, rows: orders, pay_by: payBy === 'card' || payBy === 'cash' ? payBy : 'zelle' })
+        })
+        const result = await res.json().catch(() => ({}))
+        if (!res.ok) { alert('Could not place the order: ' + (result.error || res.status)); return }
+        alert(`✓ Order placed for ${profileName || user.email}${result.emailed ? '. They have been emailed the confirmation.' : '. The confirmation email did not send, so you may want to resend it from This Week.'}`)
+        setSelectedEntrees({}); setSelectedSalads({}); setSelectedAddOns({}); setDeliveryTimeSlot([]); setSpecialNotes(''); setDeliveryNotes(''); setSurveyResponse('')
+        await fetchOrderHistory()
+        setScreen('history')
+        return
+      }
 
       let { error } = await supabase.from('Orders').insert(orders)
       // Until 20261108_delivery_notes.sql is run there is no delivery_notes column; fold it into the kitchen note

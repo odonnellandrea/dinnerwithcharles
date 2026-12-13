@@ -5,10 +5,11 @@ import { setPreviewMode } from '../lib/supabase'
 // The admin's two ways into the customer app as one customer. Both load that customer's own orders,
 // payments and profile, with the signed-in admin's access:
 //   mode 'view'  - "View as customer": read-only. Nothing is saved, paid, emailed or edited.
-//   mode 'order' - "Order for customer": the order is placed on their behalf the same way the app does it
-//                  (their discounts applied, the usual confirmation email sent to them); nothing else can change.
-// The database side of that is in lib/supabase.js. Here, calls to the server functions are held back too:
-// in 'view' all of them, in 'order' only the confirmation email gets through.
+//   mode 'order' - "Order for customer": the order is placed by the admin-place-order server function, saved as
+//                  their order but marked as placed by the admin (their discounts applied, the usual confirmation
+//                  emailed to them); nothing else can change.
+// Saves from the browser are blocked in lib/supabase.js. Here, calls to the server functions are held back too:
+// in 'view' all of them, in 'order' only admin-place-order gets through.
 export default function CustomerPreview({ customer, mode = 'view', onExit }) {
   // Set before the customer app renders anything, and cleared on the way out
   setPreviewMode(mode, customer.email)
@@ -16,7 +17,7 @@ export default function CustomerPreview({ customer, mode = 'view', onExit }) {
     const realFetch = window.fetch
     window.fetch = (input, init) => {
       const url = typeof input === 'string' ? input : input?.url || ''
-      if (url.includes('/.netlify/functions/') && !(mode === 'order' && url.includes('/send-email'))) {
+      if (url.includes('/.netlify/functions/') && !(mode === 'order' && url.includes('/admin-place-order'))) {
         return Promise.resolve(new Response(JSON.stringify({ error: 'Preview only: nothing is sent or saved.' }), { status: 403, headers: { 'Content-Type': 'application/json' } }))
       }
       return realFetch(input, init)

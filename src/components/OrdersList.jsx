@@ -95,7 +95,7 @@ export default function OrdersList({
         </div>
         {line([kv('Delivery', `${shortDate(o.delivery_date)}${summarizeWindows(o.delivery_time_slot) ? ', ' + summarizeWindows(o.delivery_time_slot) : ''}`), deliveryNotes.length ? kv('Delivery note', deliveryNotes.join(' · ')) : null])}
         {kitchen.length > 0 && <p style={{ margin: 0 }}><strong style={{ color: 'var(--a-green)', fontWeight: '600' }}>For the kitchen</strong> <span style={{ color: 'var(--a-warn-ink)' }}>{kitchen.join(' · ')}</span></p>}
-        {line([kv('Email', o.email), kv('Order', orderNumber(o.order_id)), first.created_at ? kv('Placed', shortDate(first.created_at)) : null])}
+        {line([kv('Email', o.email), kv('Order', orderNumber(o.order_id)), first.created_at ? kv('Placed', `${shortDate(first.created_at)}${first.placed_by ? ` by ${first.placed_by.split('@')[0]} (for them)` : ''}`) : null])}
         {o.status !== 'cancelled' && line([
           kv('Total', total.complimentary ? 'Complimentary' : money(total.total)),
           total.discount ? kv('Discount', `−${money(total.discount)}`) : null,
