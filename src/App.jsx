@@ -2,6 +2,7 @@ import { brandLogo } from './lib/logo'
 import React, { useState, useEffect } from 'react'
 import { supabase } from './lib/supabase'
 import GuestApp from './components/GuestApp'
+import CustomerPreview from './components/CustomerPreview'
 import AdminApp from './components/AdminApp'
 import SignupApp from './components/SignupApp'
 import PendingApprovalApp from './components/PendingApprovalApp'
@@ -29,6 +30,8 @@ function App() {
   const [resetLinkFailed, setResetLinkFailed] = useState(RESET_LINK_FAILED)
   // An admin who is also a customer (Rob) can switch to the ordering side and back
   const [adminView, setAdminView] = useState('admin') // 'admin' | 'customer'
+  // An admin looking at the customer app as one customer (read-only): that customer's row, or null
+  const [previewCustomer, setPreviewCustomer] = useState(null)
 
   useEffect(() => {
     if (RESET_LINK_FAILED) window.history.replaceState(null, '', window.location.pathname)
@@ -117,10 +120,11 @@ function App() {
   // Admins get the dashboard. One with an approved customer profile can also order.
   if (isAdminEmail(user?.email)) {
     const canOrder = approvalStatus === 'approved'
+    if (previewCustomer) return <CustomerPreview customer={previewCustomer} onExit={() => setPreviewCustomer(null)} />
     if (canOrder && adminView === 'customer') {
       return <GuestApp user={user} onLogout={handleLogout} onAdmin={() => setAdminView('admin')} />
     }
-    return <AdminApp onLogout={handleLogout} onOrder={canOrder ? () => setAdminView('customer') : null} />
+    return <AdminApp onLogout={handleLogout} onOrder={canOrder ? () => setAdminView('customer') : null} onPreview={setPreviewCustomer} />
   }
 
   // Logged in but not admin

@@ -46,7 +46,7 @@ const chipStyle = (on, small) => ({
   fontSize: small ? '11px' : '12px', fontWeight: '600', whiteSpace: 'nowrap', cursor: 'pointer', fontFamily: 'inherit'
 })
 
-export default function Customers({ customers, loading, loginStats, awayByUser, answerFields, optInLabel, onApprove, onReject, onSetStatus, onSetInactive, onSetHousehold, onEdit, onPatch, onRefresh }) {
+export default function Customers({ customers, loading, loginStats, awayByUser, answerFields, optInLabel, onApprove, onReject, onSetStatus, onSetInactive, onSetHousehold, onEdit, onPreview, onPatch, onRefresh }) {
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('all')
   const [extras, setExtras] = useState({})
@@ -169,6 +169,7 @@ export default function Customers({ customers, loading, loginStats, awayByUser, 
         {c.approval_status !== 'approved' && <button onClick={() => onApprove(c.id)} style={btn('primary')}>Approve</button>}
         {c.approval_status === 'paused' && <button onClick={() => onSetStatus(c.id, 'approved')} style={btn('primary')}>Resume</button>}
         <button onClick={() => onEdit(c)} style={btn()}>Edit details</button>
+        {onPreview && c.approval_status === 'approved' && <button onClick={() => onPreview(c)} title="See the customer app exactly as they see it. Nothing you do there is saved." style={btn()}>View as customer</button>}
         <button onClick={() => toggle(setShowAnswers)(c.id)} style={btn('quiet')}>{showAnswers[c.id] ? 'Hide answers' : 'All answers'}</button>
         {c.approval_status === 'approved' && (
           <button onClick={() => onSetInactive(c.id, !c.inactive)} title={c.inactive ? 'Count them as expected to order again' : "They keep their login and emails, but This Week won't count them as not yet ordered"} style={btn('quiet')}>

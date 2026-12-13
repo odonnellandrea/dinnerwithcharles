@@ -27,7 +27,7 @@ import { useFolds } from '../lib/useFolds'
 const MENU_SHEET_EDIT_URL = MENU_SHEET_URL.replace(/\/gviz\/.*$/, '/edit')
 
 
-export default function AdminApp({ onLogout, onOrder }) {
+export default function AdminApp({ onLogout, onOrder, onPreview }) {
   const [screen, setScreen] = useState('week')
   const [orders, setOrders] = useState([])
   const [includeCancelledInExport, setIncludeCancelledInExport] = useState(false)
@@ -703,6 +703,7 @@ export default function AdminApp({ onLogout, onOrder }) {
             onSetInactive={setInactive}
             onSetHousehold={setHousehold}
             onEdit={setEditingCustomer}
+            onPreview={onPreview}
             onPatch={(id, changes) => setPendingCustomers(prev => prev.map(c => c.id === id ? { ...c, ...changes } : c))}
             onRefresh={fetchPendingCustomers}
           />
