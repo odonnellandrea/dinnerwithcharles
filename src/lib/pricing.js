@@ -30,7 +30,7 @@ const cents = (n) => Math.round(n * 100) / 100
 // dates listed here (add a Monday to turn it on for that week, remove it to turn it off). The same rule runs
 // on the order screen, the emails, the admin, the Zelle match and Stripe Checkout, because every one of them
 // prices through priceOrder() with the delivery date.
-export const HOLIDAY_PACKAGE_DATES = ['2026-12-21']
+export const HOLIDAY_PACKAGE_DATES = ['2026-12-21', '2026-12-28']
 export const HOLIDAY_PACKAGE_OFF = 40
 export const HOLIDAY_ENTREES = 2
 export const HOLIDAY_SALADS = 2

@@ -22,6 +22,7 @@ test('holiday week: any other combination is the regular price', () => {
 test('an ordinary week: 2 + 2 is not discounted', () => {
   assert.equal(priceOrder({ entreeCount: 2, saladCount: 2, deliveryDate: '2026-12-14', payBy: 'zelle' }).subtotal, 160)
   assert.equal(holidayPackageApplies('2026-12-14', 2, 2), false)
+  assert.equal(holidayPackageApplies('2026-12-28', 2, 2), true)
   assert.equal(holidayPackageApplies(null, 2, 2), false)
 })
 
