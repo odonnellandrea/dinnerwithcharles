@@ -672,7 +672,7 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
           <p style={{ margin: '4px 0', fontSize: '13px', color: 'var(--a-green)' }}>Holiday package ({HOLIDAY_ENTREES} entrées + {HOLIDAY_SALADS} sides): −${holidayOff.toFixed(2)}</p>
         )}
         {holidayOff > 0 && pendingDiscount.newCents + pendingDiscount.creditCents + pendingDiscount.loyaltyCents > 0 && (
-          <p style={{ margin: '4px 0', fontSize: '12px', color: 'var(--a-muted)' }}>Codes and credit aren't used with the holiday package, and nothing is used up. They stay for your next order.</p>
+          <p style={{ margin: '4px 0', fontSize: '12px', color: 'var(--a-muted)' }}>The holiday package can't be combined with codes or credit. They'll still be here for your next order.</p>
         )}
         {holidayOff === 0 && isHolidayWeek(deliveryDate) && !pricing.complimentary && (
           <p style={{ margin: '4px 0', fontSize: '13px', color: 'var(--a-gold)' }}>Holiday week: choose exactly {HOLIDAY_ENTREES} entrées and {HOLIDAY_SALADS} sides to take ${HOLIDAY_PACKAGE_OFF} off.</p>
