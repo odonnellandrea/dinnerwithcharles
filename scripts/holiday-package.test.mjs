@@ -26,11 +26,16 @@ test('an ordinary week: 2 + 2 is not discounted', () => {
   assert.equal(holidayPackageApplies(null, 2, 2), false)
 })
 
-test('add-ons, loyalty discount and a courier fee still work on top', () => {
+test('add-ons and a courier fee still work on top, but no code or credit comes off the holiday package', () => {
   const p = price({ payBy: 'zelle', addOnsCost: 10, discount: 7, messengerFee: 5.5 })
   assert.equal(p.subtotal, 130)
+  assert.equal(p.discount, 0)
+  assert.equal(p.total, Math.round((130 + 5.5) * 1.08875 * 100) / 100)
+})
+
+test('a regular holiday-week order (not 2 + 2) still takes its code', () => {
+  const p = priceOrder({ entreeCount: 3, saladCount: 2, deliveryDate: HOLIDAY, payBy: 'zelle', discount: 7 })
   assert.equal(p.discount, 7)
-  assert.equal(p.total, Math.round((130 - 7 + 5.5) * 1.08875 * 100) / 100)
 })
 
 test('complimentary customers are not affected', () => {

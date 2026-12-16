@@ -132,7 +132,8 @@ export function priceOrder({ entreeCount, saladCount, addOnsCost = 0, messengerF
   // Holiday weeks: exactly 2 entrées + 2 sides is $40 off the package (complimentary orders pay nothing anyway)
   const holidayOff = !complimentary && holidayPackageApplies(deliveryDate, entreeCount, saladCount) ? HOLIDAY_PACKAGE_OFF : 0
   const subtotal = basePrice + cardSurcharge - holidayOff + entreeUpcharge + saladUpcharge + addOnsCost
-  const discountTaken = Math.min(Math.max(Number(discount) || 0, 0), subtotal)
+  // The holiday package is the offer: no codes, loyalty or credit on top of it
+  const discountTaken = holidayOff > 0 ? 0 : Math.min(Math.max(Number(discount) || 0, 0), subtotal)
   const taxRate = complimentary ? 0 : taxRateFor(deliveryDate)
   const tax = cents((subtotal - discountTaken + messengerFee) * taxRate)
   return {

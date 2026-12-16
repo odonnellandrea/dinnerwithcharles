@@ -572,16 +572,17 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
           basePrice: pricing.basePrice,
           deliveryDate
         }).subtotal * 100)
-        // The holiday package (2 + 2, $40 off) has less tax, so the $7 loyalty code isn't taken off it
+        // The holiday package (2 entrées + 2 sides, $40 off) is the offer: no codes, loyalty or credit on top,
+        // and none is used up on it
         const holidayPackage = holidayPackageApplies(deliveryDate, Object.values(selectedEntrees).reduce((sum, q) => sum + q, 0), Object.values(selectedSalads).reduce((sum, q) => sum + q, 0))
-        const loyaltyCents = holidayPackage ? 0 : pendingDiscount.loyaltyCents
-        if (!pricing.complimentary && pendingDiscount.newCents + pendingDiscount.creditCents + loyaltyCents > 0) {
-          const { error: redeemError } = await supabase.rpc('redeem_discounts', { oid: orderId, subtotal_cents: subtotalCents, skip_loyalty: holidayPackage })
+        const codesCents = holidayPackage ? 0 : pendingDiscount.newCents + pendingDiscount.creditCents + pendingDiscount.loyaltyCents
+        if (!pricing.complimentary && codesCents > 0) {
+          const { error: redeemError } = await supabase.rpc('redeem_discounts', { oid: orderId, subtotal_cents: subtotalCents })
           if (redeemError) console.error('Could not apply the referral discount:', redeemError)
         }
         // Remember how they like to pay (their own row)
         supabase.from('users').update({ pay_by: payBy }).eq('id', user.id).then(() => {})
-        const coveredByCredit = !pricing.complimentary && messengerFee <= 0 && (pendingDiscount.newCents + pendingDiscount.creditCents + loyaltyCents) >= subtotalCents
+        const coveredByCredit = !pricing.complimentary && messengerFee <= 0 && codesCents >= subtotalCents
         if (!pricing.complimentary && !coveredByCredit && (payBy === 'card' || payBy === 'bank')) {
           // Card or bank: Stripe takes it from here; the webhook confirms the order and sends the email
           const started = await startCheckout(orderId, payBy)
@@ -655,9 +656,10 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
     const depositCost = chosenAddOns.reduce((sum, item) => sum + ((item.deposit || 0) / 100) * selectedAddOns[item.id], 0)
     const foodOnly = priceOrder({ entreeCount: totalEntrees, saladCount: totalSalads, addOnsCost: addOnsBase + depositCost, basePrice: pricing.basePrice, deliveryDate })
     // Code discount first, then credit, neither past what the food costs
-    const codeOff = Math.min(pendingDiscount.newCents / 100, foodOnly.subtotal)
-    const loyaltyOff = foodOnly.holidayOff > 0 ? 0 : Math.min(pendingDiscount.loyaltyCents / 100, foodOnly.subtotal - codeOff)
-    const creditOff = Math.min(pendingDiscount.creditCents / 100, foodOnly.subtotal - codeOff - loyaltyOff)
+    const noCodes = foodOnly.holidayOff > 0 // the holiday package takes no codes or credit
+    const codeOff = noCodes ? 0 : Math.min(pendingDiscount.newCents / 100, foodOnly.subtotal)
+    const loyaltyOff = noCodes ? 0 : Math.min(pendingDiscount.loyaltyCents / 100, foodOnly.subtotal - codeOff)
+    const creditOff = noCodes ? 0 : Math.min(pendingDiscount.creditCents / 100, foodOnly.subtotal - codeOff - loyaltyOff)
     const { extraEntrees, extraSalads, entreeUpcharge, saladUpcharge, listPrice, cashDiscount, holidayOff, tax, total: grandTotal } = priceOrder({ entreeCount: totalEntrees, saladCount: totalSalads, addOnsCost: addOnsBase + depositCost, messengerFee, discount: codeOff + loyaltyOff + creditOff, basePrice: pricing.basePrice, complimentary: pricing.complimentary, deliveryDate, payBy })
 
     return (
@@ -669,8 +671,8 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
         {holidayOff > 0 && (
           <p style={{ margin: '4px 0', fontSize: '13px', color: 'var(--a-green)' }}>Holiday package ({HOLIDAY_ENTREES} entrées + {HOLIDAY_SALADS} sides): −${holidayOff.toFixed(2)}</p>
         )}
-        {holidayOff > 0 && pendingDiscount.loyaltyCents > 0 && (
-          <p style={{ margin: '4px 0', fontSize: '12px', color: 'var(--a-muted)' }}>Your ${(pendingDiscount.loyaltyCents / 100).toFixed(0)} code isn't used on the holiday package, since the tax is lower.</p>
+        {holidayOff > 0 && pendingDiscount.newCents + pendingDiscount.creditCents + pendingDiscount.loyaltyCents > 0 && (
+          <p style={{ margin: '4px 0', fontSize: '12px', color: 'var(--a-muted)' }}>Codes and credit aren't used with the holiday package, and nothing is used up. They stay for your next order.</p>
         )}
         {holidayOff === 0 && isHolidayWeek(deliveryDate) && !pricing.complimentary && (
           <p style={{ margin: '4px 0', fontSize: '13px', color: 'var(--a-gold)' }}>Holiday week: choose exactly {HOLIDAY_ENTREES} entrées and {HOLIDAY_SALADS} sides to take ${HOLIDAY_PACKAGE_OFF} off.</p>

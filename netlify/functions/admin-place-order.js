@@ -65,10 +65,11 @@ export default async (req) => {
   const { basePrice, complimentary } = pricingFor(profile)
   const count = (type) => rows.filter(r => r.item_type === type).reduce((n, r) => n + r.quantity, 0)
   const addOnsCost = rows.filter(r => r.item_type === 'addon').reduce((n, r) => n + r.total_order_price * r.quantity, 0)
-  if (!complimentary) {
+  // The holiday package (2 entrées + 2 sides, $40 off) takes no codes or credit, and none is used up on it
+  if (!complimentary && !holidayPackageApplies(deliveryDate, count('entree'), count('salad'))) {
     const subtotalCents = Math.round(priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, basePrice, deliveryDate }).subtotal * 100)
     const asAdmin = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${token}` } } })
-    const { error: redeemError } = await asAdmin.rpc('admin_redeem_discounts', { oid: orderId, subtotal_cents: subtotalCents, skip_loyalty: holidayPackageApplies(deliveryDate, count('entree'), count('salad')) })
+    const { error: redeemError } = await asAdmin.rpc('admin_redeem_discounts', { oid: orderId, subtotal_cents: subtotalCents })
     if (redeemError) console.error('Could not apply discounts to', orderId, redeemError)
   }
 
