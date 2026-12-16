@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { priceOrder, pricingFor, deliveryFeeFor, paymentSnapshot } from '../../src/lib/pricing.js'
+import { priceOrder, pricingFor, deliveryFeeFor, paymentSnapshot, holidayPackageApplies } from '../../src/lib/pricing.js'
 import { isAdminEmail } from '../../src/lib/admins.js'
 import { priceStoredOrder } from '../lib/orderPrice.js'
 
@@ -68,7 +68,7 @@ export default async (req) => {
   if (!complimentary) {
     const subtotalCents = Math.round(priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, basePrice, deliveryDate }).subtotal * 100)
     const asAdmin = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${token}` } } })
-    const { error: redeemError } = await asAdmin.rpc('admin_redeem_discounts', { oid: orderId, subtotal_cents: subtotalCents })
+    const { error: redeemError } = await asAdmin.rpc('admin_redeem_discounts', { oid: orderId, subtotal_cents: subtotalCents, skip_loyalty: holidayPackageApplies(deliveryDate, count('entree'), count('salad')) })
     if (redeemError) console.error('Could not apply discounts to', orderId, redeemError)
   }
 
