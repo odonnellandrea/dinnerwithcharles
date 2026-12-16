@@ -10,7 +10,7 @@ import { formatRange, isAwayOn } from '../lib/awayDates'
 import StayInTouchPrompt from './StayInTouchPrompt'
 import IntakePrompt from './IntakePrompt'
 import { TIME_SLOTS, serializeWindows, formatWindows } from '../lib/deliveryWindows'
-import { priceOrder, EXTRA_ENTREE_PRICE, EXTRA_SALAD_PRICE, CARD_SURCHARGE, messengerFeeFor, pricingFor, TAX_LABEL, taxRateFor } from '../lib/pricing'
+import { priceOrder, EXTRA_ENTREE_PRICE, EXTRA_SALAD_PRICE, CARD_SURCHARGE, messengerFeeFor, pricingFor, TAX_LABEL, taxRateFor, isHolidayWeek, HOLIDAY_PACKAGE_OFF, HOLIDAY_ENTREES, HOLIDAY_SALADS } from '../lib/pricing'
 import { normalizeCode, formatCents } from '../lib/referral'
 import { downloadPdf } from '../lib/downloadPdf'
 import { fetchSheetMenu, getCachedSheetMenu } from '../lib/sheetMenu'
@@ -569,7 +569,8 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
           entreeCount: Object.values(selectedEntrees).reduce((sum, q) => sum + q, 0),
           saladCount: Object.values(selectedSalads).reduce((sum, q) => sum + q, 0),
           addOnsCost: menuItems.addOns.filter(a => selectedAddOns[a.id]).reduce((sum, a) => sum + ((a.price + (a.deposit || 0)) / 100) * selectedAddOns[a.id], 0),
-          basePrice: pricing.basePrice
+          basePrice: pricing.basePrice,
+          deliveryDate
         }).subtotal * 100)
         if (!pricing.complimentary && pendingDiscount.newCents + pendingDiscount.creditCents + pendingDiscount.loyaltyCents > 0) {
           const { error: redeemError } = await supabase.rpc('redeem_discounts', { oid: orderId, subtotal_cents: subtotalCents })
@@ -649,18 +650,24 @@ export default function GuestApp({ user, onLogout, onAdmin }) {
     const chosenAddOns = menuItems.addOns?.filter(item => selectedAddOns[item.id]) || []
     const addOnsBase = chosenAddOns.reduce((sum, item) => sum + (item.price / 100) * selectedAddOns[item.id], 0)
     const depositCost = chosenAddOns.reduce((sum, item) => sum + ((item.deposit || 0) / 100) * selectedAddOns[item.id], 0)
-    const foodOnly = priceOrder({ entreeCount: totalEntrees, saladCount: totalSalads, addOnsCost: addOnsBase + depositCost, basePrice: pricing.basePrice })
+    const foodOnly = priceOrder({ entreeCount: totalEntrees, saladCount: totalSalads, addOnsCost: addOnsBase + depositCost, basePrice: pricing.basePrice, deliveryDate })
     // Code discount first, then credit, neither past what the food costs
     const codeOff = Math.min(pendingDiscount.newCents / 100, foodOnly.subtotal)
     const loyaltyOff = Math.min(pendingDiscount.loyaltyCents / 100, foodOnly.subtotal - codeOff)
     const creditOff = Math.min(pendingDiscount.creditCents / 100, foodOnly.subtotal - codeOff - loyaltyOff)
-    const { extraEntrees, extraSalads, entreeUpcharge, saladUpcharge, listPrice, cashDiscount, tax, total: grandTotal } = priceOrder({ entreeCount: totalEntrees, saladCount: totalSalads, addOnsCost: addOnsBase + depositCost, messengerFee, discount: codeOff + loyaltyOff + creditOff, basePrice: pricing.basePrice, complimentary: pricing.complimentary, deliveryDate, payBy })
+    const { extraEntrees, extraSalads, entreeUpcharge, saladUpcharge, listPrice, cashDiscount, holidayOff, tax, total: grandTotal } = priceOrder({ entreeCount: totalEntrees, saladCount: totalSalads, addOnsCost: addOnsBase + depositCost, messengerFee, discount: codeOff + loyaltyOff + creditOff, basePrice: pricing.basePrice, complimentary: pricing.complimentary, deliveryDate, payBy })
 
     return (
       <div>
         <p style={{ margin: '0 0 6px 0', fontSize: '13px', color: 'var(--a-muted)' }}>Base Package (3 entrées + 2 sides): ${listPrice.toFixed(2)}</p>
         {cashDiscount > 0 && (
           <p style={{ margin: '4px 0', fontSize: '13px', color: 'var(--a-green)' }}>Zelle or cash: −${cashDiscount.toFixed(2)}</p>
+        )}
+        {holidayOff > 0 && (
+          <p style={{ margin: '4px 0', fontSize: '13px', color: 'var(--a-green)' }}>Holiday package ({HOLIDAY_ENTREES} entrées + {HOLIDAY_SALADS} sides): −${holidayOff.toFixed(2)}</p>
+        )}
+        {holidayOff === 0 && isHolidayWeek(deliveryDate) && !pricing.complimentary && (
+          <p style={{ margin: '4px 0', fontSize: '13px', color: 'var(--a-gold)' }}>Holiday week: choose exactly {HOLIDAY_ENTREES} entrées and {HOLIDAY_SALADS} sides to take ${HOLIDAY_PACKAGE_OFF} off.</p>
         )}
         {entreeUpcharge > 0 && (
           <p style={{ margin: '4px 0', fontSize: '13px', color: 'var(--a-muted)' }}>Extra Entrées ({extraEntrees}): ${entreeUpcharge.toFixed(2)} @ ${EXTRA_ENTREE_PRICE} each</p>

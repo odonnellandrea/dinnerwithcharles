@@ -26,6 +26,18 @@ export const TAX_LABEL = 'NY sales tax (8.875%)'
 export const taxRateFor = (deliveryDate) => deliveryDate && String(deliveryDate).slice(0, 10) >= TAX_STARTS ? TAX_RATE : 0
 const cents = (n) => Math.round(n * 100) / 100
 
+// Holiday weeks: an order of exactly 2 entrées + 2 sides takes $40 off the package. Only for the delivery
+// dates listed here (add a Monday to turn it on for that week, remove it to turn it off). The same rule runs
+// on the order screen, the emails, the admin, the Zelle match and Stripe Checkout, because every one of them
+// prices through priceOrder() with the delivery date.
+export const HOLIDAY_PACKAGE_DATES = ['2026-12-21']
+export const HOLIDAY_PACKAGE_OFF = 40
+export const HOLIDAY_ENTREES = 2
+export const HOLIDAY_SALADS = 2
+export const isHolidayWeek = (deliveryDate) => !!deliveryDate && HOLIDAY_PACKAGE_DATES.includes(String(deliveryDate).slice(0, 10))
+export const holidayPackageApplies = (deliveryDate, entreeCount, saladCount) =>
+  isHolidayWeek(deliveryDate) && Number(entreeCount) === HOLIDAY_ENTREES && Number(saladCount) === HOLIDAY_SALADS
+
 // What messenger delivery adds to one customer's order. Zero is a real fee (waived), so only a
 // missing or invalid value falls back to the default.
 export function messengerFeeFor(profile) {
@@ -117,7 +129,9 @@ export function priceOrder({ entreeCount, saladCount, addOnsCost = 0, messengerF
   // customer sees as the package price; cashDiscount is what comes off it for Zelle or cash.
   const listPrice = basePrice + CARD_SURCHARGE
   const cashDiscount = complimentary ? 0 : CARD_SURCHARGE - cardSurcharge
-  const subtotal = basePrice + cardSurcharge + entreeUpcharge + saladUpcharge + addOnsCost
+  // Holiday weeks: exactly 2 entrées + 2 sides is $40 off the package (complimentary orders pay nothing anyway)
+  const holidayOff = !complimentary && holidayPackageApplies(deliveryDate, entreeCount, saladCount) ? HOLIDAY_PACKAGE_OFF : 0
+  const subtotal = basePrice + cardSurcharge - holidayOff + entreeUpcharge + saladUpcharge + addOnsCost
   const discountTaken = Math.min(Math.max(Number(discount) || 0, 0), subtotal)
   const taxRate = complimentary ? 0 : taxRateFor(deliveryDate)
   const tax = cents((subtotal - discountTaken + messengerFee) * taxRate)
@@ -125,6 +139,7 @@ export function priceOrder({ entreeCount, saladCount, addOnsCost = 0, messengerF
     basePrice,
     listPrice,
     cashDiscount,
+    holidayOff,
     payBy,
     cardSurcharge,
     complimentary,

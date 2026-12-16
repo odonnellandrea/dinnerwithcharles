@@ -167,6 +167,7 @@ export function orderConfirmationEmail({ rows, siteUrl, messengerFee = 0, discou
       <tr><td colspan="2" style="padding-top:20px;"></td></tr>
       ${priceRow('Base package (3 entrées + 2 sides)', price.listPrice)}
       ${price.cashDiscount > 0 ? priceRow('Zelle or cash', -price.cashDiscount) : ''}
+      ${price.holidayOff > 0 ? priceRow('Holiday package (2 entrées + 2 sides)', -price.holidayOff) : ''}
       ${price.entreeUpcharge > 0 ? priceRow(`Extra entrées (${price.extraEntrees})`, price.entreeUpcharge) : ''}
       ${price.saladUpcharge > 0 ? priceRow(`Extra sides (${price.extraSalads})`, price.saladUpcharge) : ''}
       ${price.addOnsCost > 0 ? priceRow('Add-ons', price.addOnsCost) : ''}
@@ -600,6 +601,7 @@ export function orderNoticeEmail({ rows, profile = {}, messengerFee = 0, discoun
       <tr><td colspan="2" style="padding-top:12px;"></td></tr>
       <tr><td style="padding:5px 0;font-size:14px;color:${MUTED};">Base package</td><td align="right" style="padding:5px 0;font-size:14px;color:${MUTED};">${money(price.listPrice)}</td></tr>
       ${price.cashDiscount > 0 ? `<tr><td style="padding:5px 0;font-size:14px;color:${MUTED};">Zelle or cash</td><td align="right" style="padding:5px 0;font-size:14px;color:${MUTED};">${money(-price.cashDiscount)}</td></tr>` : ''}
+      ${price.holidayOff > 0 ? `<tr><td style="padding:5px 0;font-size:14px;color:${MUTED};">Holiday package (2 entrées + 2 sides)</td><td align="right" style="padding:5px 0;font-size:14px;color:${MUTED};">${money(-price.holidayOff)}</td></tr>` : ''}
       ${price.entreeUpcharge > 0 ? `<tr><td style="padding:5px 0;font-size:14px;color:${MUTED};">Extra entrées (${price.extraEntrees})</td><td align="right" style="padding:5px 0;font-size:14px;color:${MUTED};">${money(price.entreeUpcharge)}</td></tr>` : ''}
       ${price.saladUpcharge > 0 ? `<tr><td style="padding:5px 0;font-size:14px;color:${MUTED};">Extra sides (${price.extraSalads})</td><td align="right" style="padding:5px 0;font-size:14px;color:${MUTED};">${money(price.saladUpcharge)}</td></tr>` : ''}
       ${price.addOnsCost > 0 ? `<tr><td style="padding:5px 0;font-size:14px;color:${MUTED};">Add-ons</td><td align="right" style="padding:5px 0;font-size:14px;color:${MUTED};">${money(price.addOnsCost)}</td></tr>` : ''}

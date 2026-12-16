@@ -66,7 +66,7 @@ export default async (req) => {
   const count = (type) => rows.filter(r => r.item_type === type).reduce((n, r) => n + r.quantity, 0)
   const addOnsCost = rows.filter(r => r.item_type === 'addon').reduce((n, r) => n + r.total_order_price * r.quantity, 0)
   if (!complimentary) {
-    const subtotalCents = Math.round(priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, basePrice }).subtotal * 100)
+    const subtotalCents = Math.round(priceOrder({ entreeCount: count('entree'), saladCount: count('salad'), addOnsCost, basePrice, deliveryDate }).subtotal * 100)
     const asAdmin = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${token}` } } })
     const { error: redeemError } = await asAdmin.rpc('admin_redeem_discounts', { oid: orderId, subtotal_cents: subtotalCents })
     if (redeemError) console.error('Could not apply discounts to', orderId, redeemError)
